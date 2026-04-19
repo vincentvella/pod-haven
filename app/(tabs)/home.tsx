@@ -1,4 +1,4 @@
-import { Image } from "react-native";
+import { ActivityIndicator, Image } from "react-native";
 import { View } from "react-native";
 import { usePodcasts } from "@/db/hooks/podcasts";
 import { Text } from "@/components/Text";
@@ -12,7 +12,8 @@ import { useRefresh } from "@/hooks/useRefresh";
 
 export default function HomeScreen() {
   const { top } = useSafeAreaInsets();
-  const { data: savedPodcasts } = usePodcasts();
+  const { data: savedPodcasts, updatedAt } = usePodcasts();
+  const loading = updatedAt === undefined;
   const { refresh } = useRefresh();
   const hasFetchedOnMount = useRef(false);
 
@@ -62,7 +63,26 @@ export default function HomeScreen() {
           </Fragment>
         )}
         ItemSeparatorComponent={() => <View className="h-2" />}
-        ListEmptyComponent={() => <Text>No results found</Text>}
+        ListEmptyComponent={() =>
+          loading ? (
+            <ActivityIndicator className="mt-8" color="white" />
+          ) : (
+            <View className="items-center mt-12 px-8 gap-4">
+              <Text type="title" className="text-center">
+                Your library is empty
+              </Text>
+              <Text className="text-center text-gray-400">
+                Search for a podcast to get started
+              </Text>
+              <Pressable
+                className="bg-green-500 rounded-full px-6 py-3 mt-2"
+                onPress={() => router.navigate("/(tabs)/search")}
+              >
+                <Text type="subtitle">Find Podcasts</Text>
+              </Pressable>
+            </View>
+          )
+        }
       />
     </View>
   );

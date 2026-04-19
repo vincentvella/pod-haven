@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/Pressable";
@@ -18,7 +18,7 @@ import DownloadButton from "@/components/DownloadButton";
 import { RefreshButton } from "@/components/RefreshButton";
 
 export default function QueueScreen() {
-  const { data: episodes } =
+  const { data: episodes, loading } =
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo();
 
   const onPressItem = async (index: number) => {
@@ -110,7 +110,21 @@ export default function QueueScreen() {
           </Fragment>
         )}
         ItemSeparatorComponent={() => <View className="h-2" />}
-        ListEmptyComponent={() => <Text>No results found</Text>}
+        ListEmptyComponent={() =>
+          loading ? (
+            <ActivityIndicator className="mt-8" color="white" />
+          ) : (
+            <View className="items-center mt-12 px-8 gap-4">
+              <Text type="title" className="text-center">
+                Your queue is empty
+              </Text>
+              <Text className="text-center text-gray-400">
+                Episodes you haven't listened to will appear here. Tap Refresh
+                to check for new episodes.
+              </Text>
+            </View>
+          )
+        }
         ListFooterComponent={() => <View className="h-52" />}
       />
     </View>

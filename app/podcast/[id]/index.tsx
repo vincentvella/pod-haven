@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { Link, useGlobalSearchParams, useNavigation } from "expo-router";
 import { Fragment, useEffect } from "react";
-import { Image, View } from "react-native";
+import { ActivityIndicator, Image, View } from "react-native";
 import TrackPlayer from "react-native-track-player";
 
 function getId(id: string | string[]): number {
@@ -27,7 +27,7 @@ function getId(id: string | string[]): number {
 export default function Podcast() {
   const navigation = useNavigation();
   const { id } = useGlobalSearchParams();
-  const { data: episodes } = useEpisodes(getId(id));
+  const { data: episodes, loading: episodesLoading } = useEpisodes(getId(id));
   const { data: podcastData } = useLiveQuery(
     db
       .select()
@@ -174,7 +174,17 @@ export default function Podcast() {
             </Fragment>
           );
         }}
-        ListEmptyComponent={() => <Text>No results found</Text>}
+        ListEmptyComponent={() =>
+          episodesLoading ? (
+            <ActivityIndicator className="mt-8" color="white" />
+          ) : (
+            <View className="items-center mt-12 px-8">
+              <Text className="text-center text-gray-400">
+                No episodes found
+              </Text>
+            </View>
+          )
+        }
       />
     </View>
   );
