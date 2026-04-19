@@ -15,7 +15,7 @@ import { FlashList } from "@shopify/flash-list";
 import { eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { Link, useGlobalSearchParams, useNavigation } from "expo-router";
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 import TrackPlayer from "react-native-track-player";
 
@@ -27,7 +27,9 @@ function getId(id: string | string[]): number {
 export default function Podcast() {
   const navigation = useNavigation();
   const { id } = useGlobalSearchParams();
-  const { data: episodes, loading: episodesLoading } = useEpisodes(getId(id));
+  const [episodeLimit, setEpisodeLimit] = useState(50);
+  const { data: episodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
+  const episodesLoading = updatedAt === undefined;
   const { data: podcastData } = useLiveQuery(
     db
       .select()
@@ -183,6 +185,18 @@ export default function Podcast() {
                 No episodes found
               </Text>
             </View>
+          )
+        }
+        ListFooterComponent={() =>
+          episodes.length === episodeLimit ? (
+            <Pressable
+              className="items-center py-4 mb-52"
+              onPress={() => setEpisodeLimit((l) => l + 50)}
+            >
+              <Text className="text-green-500">Load more</Text>
+            </Pressable>
+          ) : (
+            <View className="h-52" />
           )
         }
       />

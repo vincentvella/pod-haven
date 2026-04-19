@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/Pressable";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { useReverseChronologicalUnwatchedEpisodesWithPodcastInfo } from "@/db/hooks/episodes";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { FlashList } from "@shopify/flash-list";
 import TrackPlayer from "react-native-track-player";
 import {
@@ -18,8 +18,10 @@ import DownloadButton from "@/components/DownloadButton";
 import { RefreshButton } from "@/components/RefreshButton";
 
 export default function QueueScreen() {
-  const { data: episodes, loading } =
-    useReverseChronologicalUnwatchedEpisodesWithPodcastInfo();
+  const [episodeLimit, setEpisodeLimit] = useState(100);
+  const { data: episodes, updatedAt } =
+    useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit);
+  const loading = updatedAt === undefined;
 
   const onPressItem = async (index: number) => {
     // create slice of the episodes array from the index to the end of the array
@@ -125,7 +127,18 @@ export default function QueueScreen() {
             </View>
           )
         }
-        ListFooterComponent={() => <View className="h-52" />}
+        ListFooterComponent={() =>
+          episodes.length === episodeLimit ? (
+            <Pressable
+              className="items-center py-4 mb-52"
+              onPress={() => setEpisodeLimit((l) => l + 100)}
+            >
+              <Text className="text-green-500">Load more</Text>
+            </Pressable>
+          ) : (
+            <View className="h-52" />
+          )
+        }
       />
     </View>
   );
