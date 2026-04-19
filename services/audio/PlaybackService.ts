@@ -1,6 +1,6 @@
 import TrackPlayer, { Event } from "react-native-track-player";
 import { markEpisodeAsListened, saveEpisodeProgress } from "./progressHandlers";
-import { deleteAsync, documentDirectory } from "expo-file-system";
+import { deleteAsync, documentDirectory, getInfoAsync } from "expo-file-system";
 
 module.exports = async function () {
   TrackPlayer.addEventListener(
@@ -46,9 +46,9 @@ module.exports = async function () {
       }
       if (Math.ceil(lastPosition) >= (lastTrack.duration ?? 0)) {
         await markEpisodeAsListened(lastTrack.id);
-        await deleteAsync(
-          `${documentDirectory}${lastTrack.headers?.id}.${lastTrack.headers?.ext}`,
-        );
+        const filePath = `${documentDirectory}${lastTrack.headers?.id}.${lastTrack.headers?.ext}`;
+        const { exists } = await getInfoAsync(filePath);
+        if (exists) await deleteAsync(filePath);
       } else {
         if (lastPosition !== 0) {
           await saveEpisodeProgress(lastTrack.id, lastPosition);

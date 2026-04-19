@@ -4,14 +4,23 @@ import { usePodcasts } from "@/db/hooks/podcasts";
 import { Text } from "@/components/Text";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { Pressable } from "@/components/Pressable";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { router } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRefresh } from "@/hooks/useRefresh";
 
 export default function HomeScreen() {
   const { top } = useSafeAreaInsets();
   const { data: savedPodcasts } = usePodcasts();
+  const { refresh } = useRefresh();
+  const hasFetchedOnMount = useRef(false);
+
+  useEffect(() => {
+    if (hasFetchedOnMount.current || !savedPodcasts?.length) return;
+    hasFetchedOnMount.current = true;
+    refresh();
+  }, [savedPodcasts]);
   return (
     <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
       <FlashList

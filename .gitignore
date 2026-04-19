@@ -20,3 +20,6 @@ expo-env.d.ts
 # @end expo-cli
 ios
 android
+
+# Local docs
+ROADMAP.md

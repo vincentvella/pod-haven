@@ -33,7 +33,7 @@ export default function DownloadButton({ uri, id }: DownloadButtonProps) {
       }
 
       const boundary = Math.floor(newValue / 5) * 5;
-      if (newValue > boundary) {
+      if (boundary > p) {
         return boundary;
       }
 

@@ -2,63 +2,27 @@ import { View } from "react-native";
 import { Pressable } from "./Pressable";
 import { TabBarIcon } from "./navigation/TabBarIcon";
 import { Text } from "./Text";
-import { usePodcasts } from "@/db/hooks/podcasts";
-import { useState } from "react";
-import { podcasts } from "@/db/schema";
-import { fetchNewPodcasts } from "@/api/podcasts";
-
-export type Podcast = typeof podcasts.$inferSelect;
+import { useRefresh } from "@/hooks/useRefresh";
 
 export function RefreshButton() {
-  const { data: savedPodcasts } = usePodcasts();
-  const [status, setStatus] = useState<
-    "discovering" | "discovered" | "saving" | "idle"
-  >("idle");
-  const [currentPodcast, setCurrentPodcast] = useState<Podcast | null>();
-  const [totalRefreshingPodcasts, setTotalRefreshingPodcasts] = useState(0);
-  const [currentPodcastIndex, setCurrentPodcastIndex] = useState(0);
-  const [foundEpisodes, setFoundEpisodes] = useState(0);
-  const [downloadingEpisodes, setDownloadingEpisodes] = useState(0);
-  const [error, setError] = useState<Error | null>(null);
+  const {
+    refresh,
+    status,
+    currentPodcast,
+    currentPodcastIndex,
+    totalRefreshingPodcasts,
+    foundEpisodes,
+    savingEpisodes,
+    error,
+  } = useRefresh();
 
-  const onRefresh = async () => {
-    try {
-      await fetchNewPodcasts(
-        savedPodcasts,
-        (podcast, position, total) => {
-          setStatus("discovering");
-          setCurrentPodcast(podcast);
-          setTotalRefreshingPodcasts(total);
-          setCurrentPodcastIndex(position);
-        },
-        (episodesToDownload) => {
-          setStatus("discovered");
-          setFoundEpisodes(episodesToDownload);
-        },
-        (episodesToSave) => {
-          setStatus("saving");
-          setDownloadingEpisodes(episodesToSave);
-        },
-      );
-      setCurrentPodcast(null);
-      setTotalRefreshingPodcasts(0);
-      setCurrentPodcastIndex(0);
-      setDownloadingEpisodes(0);
-      setStatus("idle");
-    } catch (error) {
-      if (error instanceof Error) {
-        setStatus("idle");
-        setError(error);
-        console.error(error);
-      }
-    }
-  };
   const progressString = `${currentPodcastIndex + 1}/${totalRefreshingPodcasts}`;
+
   return (
     <>
       <Pressable
         className="bg-green-500 rounded-full p-2 mx-12 items-center mb-2"
-        onPress={onRefresh}
+        onPress={refresh}
       >
         <View className="flex-row justify-center items-center">
           <TabBarIcon
@@ -103,7 +67,7 @@ export function RefreshButton() {
             className="text-md self-center dark:color-gray-500"
           >
             {progressString} {currentPodcast?.collectionName ?? ""}: Saving{" "}
-            {downloadingEpisodes} episodes
+            {savingEpisodes} episodes
           </Text>
         </View>
       )}

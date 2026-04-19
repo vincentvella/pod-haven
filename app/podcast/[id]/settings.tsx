@@ -12,8 +12,8 @@ import { useEffect, useState } from "react";
 import { TextInput, View } from "react-native";
 
 function getId(id: string | string[]): number {
-  if (typeof id === "string") return parseInt(id ?? 0);
-  return parseInt(id[0] ?? 0);
+  if (typeof id === "string") return parseInt(id ?? "0");
+  return parseInt(id[0] ?? "0");
 }
 
 export default function Settings() {

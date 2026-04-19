@@ -19,6 +19,11 @@ import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
 import "react-native-reanimated";
 import "../global.css";
 
+function DrizzleStudio() {
+  useDrizzleStudio(expoDb);
+  return null;
+}
+
 export const unstable_settings = {
   initialRouteName: "(tabs)/your-library",
 };
@@ -34,10 +39,6 @@ export default function RootLayout() {
       console.error(error);
     }
   }, [error]);
-
-  if (__DEV__) {
-    useDrizzleStudio(expoDb);
-  }
 
   const colorScheme = useColorScheme();
   const [loaded] = useFonts({
@@ -56,6 +57,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView>
+      {__DEV__ && <DrizzleStudio />}
       <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
         <Stack initialRouteName="(tabs)/your-library">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

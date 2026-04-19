@@ -20,8 +20,8 @@ import { Image, View } from "react-native";
 import TrackPlayer from "react-native-track-player";
 
 function getId(id: string | string[]): number {
-  if (typeof id === "string") return parseInt(id ?? 0);
-  return parseInt(id[0] ?? 0);
+  if (typeof id === "string") return parseInt(id ?? "0");
+  return parseInt(id[0] ?? "0");
 }
 
 export default function Podcast() {
@@ -56,7 +56,7 @@ export default function Podcast() {
   }, [podcast]);
 
   const onPressItem = async (id: number) => {
-    TrackPlayer.reset();
+    await TrackPlayer.reset();
     const episode = episodes.find((e) => e.id === id);
     if (!episode) return;
     const [podcast] = await db
