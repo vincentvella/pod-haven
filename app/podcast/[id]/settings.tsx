@@ -7,9 +7,9 @@ import {
 } from "@/db/schema";
 import { useEpisodes } from "@/db/hooks/episodes";
 import { and, eq, lt } from "drizzle-orm";
-import { useGlobalSearchParams, useNavigation } from "expo-router";
+import { useGlobalSearchParams, useNavigation, router } from "expo-router";
 import { useEffect, useState } from "react";
-import { TextInput, View } from "react-native";
+import { Alert, TextInput, View } from "react-native";
 
 function getId(id: string | string[]): number {
   if (typeof id === "string") return parseInt(id ?? "0");
@@ -49,10 +49,24 @@ export default function Settings() {
     }
   };
 
-  const onRemove = async () => {
-    const routeId = getId(id);
-    await db.delete(podcastsTable).where(eq(podcastsTable.id, routeId));
-    await db.delete(episodesTable).where(eq(episodesTable.podcastId, routeId));
+  const onRemove = () => {
+    Alert.alert(
+      "Remove Podcast",
+      "This will delete the podcast and all its episodes. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: async () => {
+            const routeId = getId(id);
+            await db.delete(podcastsTable).where(eq(podcastsTable.id, routeId));
+            await db.delete(episodesTable).where(eq(episodesTable.podcastId, routeId));
+            router.replace("/(tabs)/home");
+          },
+        },
+      ],
+    );
   };
 
   return (

@@ -1,4 +1,4 @@
-import { ActivityIndicator, Image, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Image, TextInput, View } from "react-native";
 import { db } from "@/db/db";
 import { podcasts as podcastTable } from "@/db/schema";
 import { Text } from "@/components/Text";
@@ -6,34 +6,43 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fragment, useState } from "react";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { Pressable } from "@/components/Pressable";
-import { podcasts } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { usePodcasts } from "@/db/hooks/podcasts";
 import { FlashList } from "@shopify/flash-list";
+import { router } from "expo-router";
 
-export type Podcast = typeof podcasts.$inferSelect;
+export type Podcast = typeof podcastTable.$inferSelect;
 
 export default function SearchScreen() {
   const [settingPodcast, setSettingPodcast] = useState<Podcast>();
   const [input, setInput] = useState("");
   const [searched, setSearched] = useState(false);
   const [resultCount, setResultCount] = useState(0);
-  const [podcasts, setPodcasts] = useState<Podcast[]>([]);
+  const [results, setResults] = useState<Podcast[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { data: savedPodcasts } = usePodcasts();
 
   const search = async () => {
-    const uri = `https://itunes.apple.com/search?term=${input}&entity=podcast`;
-    const response = await fetch(uri);
-    const data = await response.json();
-    setSearched(true);
-    setResultCount(data.resultCount);
-    // Filter any duplicate podcasts by checking if the feedUrl is duplicated
-    // and if it is, remove the duplicate
-    const uniquePodcasts = (data.results as Podcast[]).filter(
-      (podcast, index, self) =>
-        index === self.findIndex((t) => t.feedUrl === podcast.feedUrl),
-    );
-    setPodcasts(uniquePodcasts);
+    if (!input.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const uri = `https://itunes.apple.com/search?term=${encodeURIComponent(input)}&entity=podcast`;
+      const response = await fetch(uri);
+      const data = await response.json();
+      setSearched(true);
+      setResultCount(data.resultCount);
+      const uniquePodcasts = (data.results as Podcast[]).filter(
+        (podcast, index, self) =>
+          index === self.findIndex((t) => t.feedUrl === podcast.feedUrl),
+      );
+      setResults(uniquePodcasts);
+    } catch (e) {
+      setError("Search failed. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const addPodcastToLibrary = async (podcast: Podcast) => {
@@ -63,6 +72,9 @@ export default function SearchScreen() {
               placeholder="Search"
               className="flex-1 bg-slate-200 text-slate-800 text-3xl py-4 z-0 rounded-r-xl pr-20"
               onChangeText={setInput}
+              value={input}
+              returnKeyType="search"
+              onSubmitEditing={search}
             />
           </View>
           <Pressable
@@ -70,17 +82,22 @@ export default function SearchScreen() {
             activeScale={0.9}
             className="w-20 h-16 bg-green-500 rounded-r-xl p-4 position-absolute -top-16 self-end"
           >
-            <TabBarIcon
-              name="checkmark-sharp"
-              style={{ alignSelf: "center" }}
-            />
+            {loading ? (
+              <ActivityIndicator color="black" style={{ alignSelf: "center" }} />
+            ) : (
+              <TabBarIcon
+                name="checkmark-sharp"
+                style={{ alignSelf: "center" }}
+              />
+            )}
           </Pressable>
         </View>
-        {searched && resultCount !== 0 && (
-          <View className="flex-row">
-            <View className="pb-2">
-              <Text>Showing {resultCount} results</Text>
-            </View>
+        {error && (
+          <Text className="text-red-400 pb-2">{error}</Text>
+        )}
+        {searched && resultCount !== 0 && !error && (
+          <View className="flex-row pb-2">
+            <Text>Showing {resultCount} results</Text>
           </View>
         )}
       </View>
@@ -89,9 +106,9 @@ export default function SearchScreen() {
         extraData={savedPodcasts}
         contentContainerStyle={{ paddingHorizontal: 7 }}
         keyExtractor={(item) => item.feedUrl ?? ""}
-        data={podcasts}
+        data={results}
         renderItem={({ item }) => {
-          const isSaved = savedPodcasts.find(
+          const savedPodcast = savedPodcasts.find(
             (podcast) => podcast.feedUrl === item.feedUrl,
           );
           return (
@@ -99,6 +116,11 @@ export default function SearchScreen() {
               <Pressable
                 key={item.feedUrl}
                 className="bg-slate-800 rounded-xl p-4"
+                onPress={() =>
+                  savedPodcast
+                    ? router.navigate(`/podcast/${savedPodcast.id}`)
+                    : undefined
+                }
               >
                 <View className="flex-row">
                   {item.artworkUrl60 && (
@@ -115,28 +137,28 @@ export default function SearchScreen() {
                     >
                       {item.collectionName}
                     </Text>
+                    <Text type="subtitle" className="mt-1" numberOfLines={1}>
+                      {item.artistName}
+                    </Text>
                   </View>
                 </View>
-                <Text type="subtitle" className="mt-2" numberOfLines={2}>
-                  {item.feedUrl}
-                </Text>
                 <Pressable
                   disabled={settingPodcast === item}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   onPress={() => {
-                    isSaved
+                    savedPodcast
                       ? removePodcastFromLibrary(item)
                       : addPodcastToLibrary(item);
                   }}
                   className="bg-green-500 rounded-full p-4 self-end"
                 >
-                  {!!isSaved && (
+                  {!!savedPodcast && (
                     <TabBarIcon
                       name="checkmark-sharp"
                       style={{ alignSelf: "center" }}
                     />
                   )}
-                  {!isSaved &&
+                  {!savedPodcast &&
                     (settingPodcast === item ? (
                       <ActivityIndicator color="black" />
                     ) : (
@@ -148,7 +170,13 @@ export default function SearchScreen() {
           );
         }}
         ItemSeparatorComponent={() => <View className="h-2" />}
-        ListEmptyComponent={() => <Text>No results found</Text>}
+        ListEmptyComponent={() =>
+          searched && !loading ? (
+            <Text className="text-center mt-8 text-gray-400">
+              No results found
+            </Text>
+          ) : null
+        }
       />
     </View>
   );
