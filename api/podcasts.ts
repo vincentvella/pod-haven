@@ -26,13 +26,15 @@ export async function fetchNewPodcasts(
   for (const [i, podcast] of savedPodcasts.entries()) {
     onCheckingPodcasts(podcast, i, savedPodcasts.length);
     if (!podcast.feedUrl) continue;
-    const lastSavedPodcast = await db
-      .select()
-      .from(episodesTable)
-      .where(eq(episodesTable.podcastId, podcast.id))
-      .orderBy(desc(episodesTable.created))
-      .limit(1);
-    const response = await parse(podcast.feedUrl);
+    const [lastSavedPodcast, response] = await Promise.all([
+      db
+        .select()
+        .from(episodesTable)
+        .where(eq(episodesTable.podcastId, podcast.id))
+        .orderBy(desc(episodesTable.created))
+        .limit(1),
+      parse(podcast.feedUrl),
+    ]);
     if (!lastSavedPodcast.length) {
       onFoundEpisodes(response.items.length);
       const items = response.items.map((item) => ({

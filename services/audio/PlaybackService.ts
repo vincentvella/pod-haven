@@ -2,6 +2,9 @@ import TrackPlayer, { Event } from "react-native-track-player";
 import { markEpisodeAsListened, saveEpisodeProgress } from "./progressHandlers";
 import { deleteAsync, documentDirectory, getInfoAsync } from "expo-file-system";
 
+const PROGRESS_SAVE_INTERVAL_MS = 15_000;
+let lastProgressSaveTime = 0;
+
 module.exports = async function () {
   TrackPlayer.addEventListener(
     Event.RemotePlay,
@@ -11,10 +14,17 @@ module.exports = async function () {
     Event.RemoteStop,
     async () => await TrackPlayer.stop(),
   );
-  TrackPlayer.addEventListener(
-    Event.RemotePause,
-    async () => await TrackPlayer.pause(),
-  );
+  TrackPlayer.addEventListener(Event.RemotePause, async () => {
+    await TrackPlayer.pause();
+    const [track, position] = await Promise.all([
+      TrackPlayer.getActiveTrack(),
+      TrackPlayer.getPosition(),
+    ]);
+    if (track && position > 0) {
+      lastProgressSaveTime = Date.now();
+      await saveEpisodeProgress(track.id, Math.floor(position));
+    }
+  });
   TrackPlayer.addEventListener(
     Event.RemoteNext,
     async () => await TrackPlayer.skipToNext(),
@@ -60,8 +70,10 @@ module.exports = async function () {
   TrackPlayer.addEventListener(
     Event.PlaybackProgressUpdated,
     async ({ position }) => {
+      if (Date.now() - lastProgressSaveTime < PROGRESS_SAVE_INTERVAL_MS) return;
       const track = await TrackPlayer.getActiveTrack();
       if (track && Math.floor(position) > 0) {
+        lastProgressSaveTime = Date.now();
         await saveEpisodeProgress(track.id, Math.floor(position));
       }
     },

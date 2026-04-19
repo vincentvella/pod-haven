@@ -28,32 +28,29 @@ export async function convertItemsToTracks(
     typeof useReverseChronologicalUnwatchedEpisodesWithPodcastInfo
   >["data"],
 ): Promise<AddTrack[]> {
-  const tracks: AddTrack[] = [];
-
-  for (const item of items) {
-    if (!item.episodes.enclosures || item.episodes.enclosures.length === 0) {
-      continue;
-    }
-
-    const { exists, uri } = await getInfoAsync(
-      `${documentDirectory}${item.episodes.id}.${getFileExtension(item.episodes.enclosures[0].url)}`,
-    );
-    const track = {
-      id: item.episodes.episodeId,
-      title: item.episodes.title ?? "",
-      url: exists ? uri : item.episodes.enclosures[0].url,
-      artist: item.podcasts?.collectionName ?? "",
-      artwork: item.podcasts?.artworkUrl600 ?? "",
-      duration: convertItunesDuraitonToSeconds(
-        item.episodes.itunes_duration ?? "00",
-      ),
-      headers: {
-        id: `${item.episodes.id}`,
-        ext: getFileExtension(item.episodes.enclosures[0].url),
-      },
-    } satisfies AddTrack;
-
-    tracks.push(track);
-  }
-  return tracks;
+  const results = await Promise.all(
+    items.map(async (item) => {
+      if (!item.episodes.enclosures || item.episodes.enclosures.length === 0) {
+        return null;
+      }
+      const { exists, uri } = await getInfoAsync(
+        `${documentDirectory}${item.episodes.id}.${getFileExtension(item.episodes.enclosures[0].url)}`,
+      );
+      return {
+        id: item.episodes.episodeId,
+        title: item.episodes.title ?? "",
+        url: exists ? uri : item.episodes.enclosures[0].url,
+        artist: item.podcasts?.collectionName ?? "",
+        artwork: item.podcasts?.artworkUrl600 ?? "",
+        duration: convertItunesDuraitonToSeconds(
+          item.episodes.itunes_duration ?? "00",
+        ),
+        headers: {
+          id: `${item.episodes.id}`,
+          ext: getFileExtension(item.episodes.enclosures[0].url),
+        },
+      } satisfies AddTrack;
+    }),
+  );
+  return results.filter((t): t is AddTrack => t !== null);
 }
