@@ -55,23 +55,33 @@ export default function Podcast() {
     }
   }, [podcast]);
 
-  const onPressItem = async (id: number) => {
-    await TrackPlayer.reset();
-    const episode = episodes.find((e) => e.id === id);
-    if (!episode) return;
-    const [podcast] = await db
+  const getTrackForEpisode = async (episodeId: number) => {
+    const episode = episodes.find((e) => e.id === episodeId);
+    if (!episode) return null;
+    const [pod] = await db
       .select()
       .from(podcasts)
       .where(eq(podcasts.id, episode.podcastId ?? -1));
-    if (!podcast) return;
-    const tracks = await convertItemsToTracks([
-      { episodes: episode, podcasts: podcast },
-    ]);
-    await TrackPlayer.add(tracks);
-    if (episode.progress) {
-      await TrackPlayer.seekTo(episode.progress);
+    if (!pod) return null;
+    const tracks = await convertItemsToTracks([{ episodes: episode, podcasts: pod }]);
+    return { tracks, episode };
+  };
+
+  const onPressItem = async (episodeId: number) => {
+    const result = await getTrackForEpisode(episodeId);
+    if (!result) return;
+    await TrackPlayer.reset();
+    await TrackPlayer.add(result.tracks);
+    if (result.episode.progress) {
+      await TrackPlayer.seekTo(result.episode.progress);
     }
     await TrackPlayer.play();
+  };
+
+  const onAddToQueue = async (episodeId: number) => {
+    const result = await getTrackForEpisode(episodeId);
+    if (!result) return;
+    await TrackPlayer.add(result.tracks);
   };
 
   if (!podcast) return null;
@@ -126,14 +136,9 @@ export default function Podcast() {
                     {item.itunes_duration}
                   </Text>
                   <View className="flex-row items-center pb-2">
-                    <Pressable>
+                    <Pressable onPress={() => onAddToQueue(item.id)}>
                       <TabBarIcon
-                        // TODO: add episode to queue - change to non-outlined version
-                        name={
-                          item.listened || item.dismissed
-                            ? "add-circle-outline"
-                            : "add-circle"
-                        }
+                        name="add-circle"
                         color="white"
                         style={{ alignSelf: "center" }}
                         size={30}
@@ -144,13 +149,11 @@ export default function Podcast() {
                       id={item.id}
                     />
                     <View className="flex-1" />
-                    <Pressable>
+                    <Pressable onPress={() => onPressItem(item.id)}>
                       <TabBarIcon
                         name="play-circle-sharp"
                         color="white"
-                        style={{
-                          alignSelf: "center",
-                        }}
+                        style={{ alignSelf: "center" }}
                         size={30}
                       />
                     </Pressable>

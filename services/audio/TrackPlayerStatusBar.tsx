@@ -80,8 +80,6 @@ export default function TrackPlayerStatusBar() {
 
   return (
     <BottomSheet
-      enablePanDownToClose
-      onClose={() => TrackPlayer.reset()}
       snapPoints={[180]}
       style={{
         ...Platform.select({
