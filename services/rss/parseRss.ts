@@ -1,0 +1,102 @@
+export interface RssItem {
+  id: string | null;
+  title: string | null;
+  description: string | null;
+  link: string | null;
+  published: number | null;
+  created: number | null;
+  category: string | null;
+  enclosures: { url: string; length: string; type: string }[] | null;
+  itunes_duration: string | null;
+  itunes_episode_type: string | null;
+}
+
+function getTagContent(xml: string, tag: string): string | null {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(
+    `<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`,
+    "i",
+  );
+  const m = xml.match(re);
+  if (!m) return null;
+  const v = m[1].trim();
+  const cdata = v.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/s);
+  return (cdata ? cdata[1] : v) || null;
+}
+
+function parseDate(s: string | null): number | null {
+  if (!s) return null;
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d.getTime();
+}
+
+function parseEnclosures(
+  itemXml: string,
+): { url: string; length: string; type: string }[] | null {
+  const re = /<enclosure([^>]*?)(?:\s*\/>|>)/gi;
+  const results: { url: string; length: string; type: string }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(itemXml)) !== null) {
+    const attrs = m[1];
+    const url = attrs.match(/url="([^"]*)"/i)?.[1] ?? "";
+    const length = attrs.match(/length="([^"]*)"/i)?.[1] ?? "";
+    const type = attrs.match(/type="([^"]*)"/i)?.[1] ?? "";
+    if (url) results.push({ url, length, type });
+  }
+  return results.length ? results : null;
+}
+
+function parseItem(itemXml: string): RssItem {
+  const pubDate = getTagContent(itemXml, "pubDate");
+  const created = parseDate(pubDate);
+  return {
+    id: getTagContent(itemXml, "guid"),
+    title: getTagContent(itemXml, "title"),
+    // description is a short summary — skip content/content_encoded (large HTML, unused in UI)
+    description: getTagContent(itemXml, "description"),
+    link: getTagContent(itemXml, "link"),
+    published: created,
+    created,
+    category: getTagContent(itemXml, "category"),
+    enclosures: parseEnclosures(itemXml),
+    itunes_duration: getTagContent(itemXml, "itunes:duration"),
+    itunes_episode_type: getTagContent(itemXml, "itunes:episodeType"),
+  };
+}
+
+export async function* parseFeedItems(
+  feedUrl: string,
+  newerThan?: number,
+): AsyncGenerator<RssItem> {
+  const response = await fetch(feedUrl);
+  if (!response.ok) throw new Error(`HTTP ${response.status} fetching feed`);
+  const xml = await response.text();
+
+  let pos = 0;
+
+  while (true) {
+    const plain = xml.indexOf("<item>", pos);
+    const withAttrs = xml.indexOf("<item ", pos);
+    let start =
+      plain === -1
+        ? withAttrs
+        : withAttrs === -1
+          ? plain
+          : Math.min(plain, withAttrs);
+    if (start === -1) break;
+
+    const end = xml.indexOf("</item>", start);
+    if (end === -1) break;
+
+    const itemXml = xml.slice(start, end + 7);
+    const item = parseItem(itemXml);
+
+    // RSS feeds are newest-first; stop once we hit the cutoff
+    if (newerThan !== undefined && item.created !== null && item.created <= newerThan) {
+      break;
+    }
+
+    yield item;
+    pos = end + 7;
+  }
+}
