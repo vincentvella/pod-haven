@@ -3,20 +3,19 @@ import {
   Text as NativeText,
   type TextProps as NativeTextProps,
 } from "react-native";
-
-export interface TextProps extends NativeTextProps {
-  type?: "title" | "subtitle" | "body";
-  size?: "small" | "medium" | "large" | "xlarge";
-}
-
 import { cva } from "class-variance-authority";
 
-const text = cva([], {
+export interface TextProps extends NativeTextProps {
+  type?: "heading" | "title" | "subtitle" | "body";
+}
+
+const text = cva(["text-white"], {
   variants: {
     type: {
-      title: ["py-4", "text-4xl"],
-      subtitle: ["text-lg", "py-2", "px-4"],
-      body: ["text-base", "py-2", "px-4"],
+      heading: ["text-2xl", "font-bold"],
+      title: ["text-base", "font-semibold"],
+      subtitle: ["text-sm", "text-gray-400"],
+      body: ["text-sm", "text-gray-300"],
     },
   },
   defaultVariants: {
@@ -25,7 +24,10 @@ const text = cva([], {
 });
 
 export function Text({ type, className, ...props }: TextProps) {
-  const textProps = text({ type });
-  const merged = cn("dark:text-white text-black", textProps, className);
-  return <NativeText {...props} className={merged} />;
+  return (
+    <NativeText
+      {...props}
+      className={cn(text({ type }), className)}
+    />
+  );
 }

@@ -29,53 +29,43 @@ type EpisodeItemProps = {
 };
 
 const EpisodeItem = memo(function EpisodeItem({ item, onPress, onAddToQueue }: EpisodeItemProps) {
-  const convertedDescription = stripHtml(item.description ?? "<div></div>");
+  const description = stripHtml(item.description ?? "<div></div>");
+  const dateStr = new Date(item.created ?? 0).toLocaleDateString();
+  const duration = item.itunes_duration ?? "";
+
   return (
     <Pressable
       onPress={() => onPress(item.id)}
-      className="bg-slate-800 rounded-xl m-2"
+      className="bg-slate-800 rounded-2xl overflow-hidden"
     >
-      <View className="px-2">
-        <View className="flex-1 ml-2">
-          <Text type="title" className="text-xl py-1" numberOfLines={2}>
-            {item.title}
+      <View className="p-4">
+        <Text type="title" numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text type="subtitle" className="mt-1" numberOfLines={1}>
+          {dateStr}{duration ? ` · ${duration}` : ""}
+        </Text>
+        {!!description && (
+          <Text type="body" className="mt-2" numberOfLines={2}>
+            {description}
           </Text>
-        </View>
-        <Text type="body" className="text-gray-500 text-sm px-2" numberOfLines={2}>
-          {convertedDescription}
-        </Text>
-        <Text className="px-2">
-          {new Date(item.created ?? 0).toLocaleDateString()} -{" "}
-          {item.itunes_duration}
-        </Text>
-        <View className="flex-row items-center pb-2">
-          <Pressable onPress={() => onAddToQueue(item.id)}>
-            <TabBarIcon
-              name="add-circle"
-              color="white"
-              style={{ alignSelf: "center" }}
-              size={30}
-            />
+        )}
+        <View className="flex-row items-center mt-3 gap-1">
+          <Pressable onPress={() => onAddToQueue(item.id)} hitSlop={8}>
+            <TabBarIcon name="add-circle-outline" color="#9ca3af" size={26} />
           </Pressable>
           <DownloadButton uri={item.enclosures?.[0]?.url ?? ""} id={item.id} />
           <View className="flex-1" />
-          <Pressable onPress={() => onPress(item.id)}>
-            <TabBarIcon
-              name="play-circle-sharp"
-              color="white"
-              style={{ alignSelf: "center" }}
-              size={30}
-            />
+          <Pressable onPress={() => onPress(item.id)} hitSlop={8}>
+            <TabBarIcon name="play-circle-sharp" color="#22c55e" size={32} />
           </Pressable>
         </View>
       </View>
-      {!!item.progress ? (
+      {!!item.progress && (
         <ProgressBar
           progress={item.progress}
           duration={convertItunesDuraitonToSeconds(item.itunes_duration ?? "00")}
         />
-      ) : (
-        <View className="h-2" />
       )}
     </Pressable>
   );
@@ -98,14 +88,10 @@ export default function Podcast() {
     if (podcast) {
       navigation.setOptions({
         title: podcast.collectionName,
-        headerTitleStyle: { fontSize: 14 },
+        headerTitleStyle: { fontSize: 14, color: "#fff" },
         headerRight: () => (
           <Link href={`/podcast/${getId(id)}/settings`}>
-            <TabBarIcon
-              name="settings"
-              color="white"
-              style={{ alignSelf: "center" }}
-            />
+            <TabBarIcon name="ellipsis-horizontal" color="#9ca3af" size={22} />
           </Link>
         ),
         headerLeft: () => null,
@@ -166,16 +152,22 @@ export default function Podcast() {
         keyExtractor={keyExtractor}
         data={episodes}
         renderItem={renderItem}
+        contentContainerStyle={{ paddingHorizontal: 12 }}
+        ItemSeparatorComponent={() => <View className="h-3" />}
         ListHeaderComponent={
-          <View className="bg-gray-950 p-4">
+          <View className="items-center py-6 gap-3">
             <Image
               source={{ uri: podcast.artworkUrl600 ?? "" }}
-              className="w-40 h-40 self-center"
+              className="w-36 h-36 rounded-2xl"
             />
-            <Text type="title" className="self-center">
-              {podcast.collectionName}
-            </Text>
-            <Text type="subtitle">{podcast.artistName}</Text>
+            <View className="items-center gap-1">
+              <Text type="heading" className="text-center" numberOfLines={2}>
+                {podcast.collectionName}
+              </Text>
+              <Text type="subtitle" numberOfLines={1}>
+                {podcast.artistName}
+              </Text>
+            </View>
           </View>
         }
         ListEmptyComponent={() =>
@@ -183,20 +175,20 @@ export default function Podcast() {
             <ActivityIndicator className="mt-8" color="white" />
           ) : (
             <View className="items-center mt-12 px-8">
-              <Text className="text-center text-gray-400">No episodes found</Text>
+              <Text type="subtitle" className="text-center">No episodes found</Text>
             </View>
           )
         }
         ListFooterComponent={() =>
           episodes.length === episodeLimit ? (
             <Pressable
-              className="items-center py-4 mb-52"
+              className="items-center py-6"
               onPress={() => setEpisodeLimit((l) => l + 50)}
             >
               <Text className="text-green-500">Load more</Text>
             </Pressable>
           ) : (
-            <View className="h-52" />
+            <View className="h-32" />
           )
         }
       />

@@ -17,15 +17,16 @@ import Animated, {
 } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-const PANEL_HEIGHT = 180;
+const PANEL_HEIGHT = 176;
+const HIDDEN = -(PANEL_HEIGHT + 20);
 
-function formatPlaybackTime(seconds: number) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds - hours * 3600) / 60);
-  const secondsLeft = seconds - hours * 3600 - minutes * 60;
-  return hours > 0
-    ? `${hours}:${minutes < 10 ? "0" : ""}${minutes}:${secondsLeft < 10 ? "0" : ""}${secondsLeft}`
-    : `${minutes < 10 ? "0" : ""}${minutes}:${secondsLeft < 10 ? "0" : ""}${secondsLeft}`;
+function formatTime(seconds: number) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+    : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 function ratio(n: number, d: number) {
@@ -37,14 +38,12 @@ function AudioSeeker() {
   const { width } = useWindowDimensions();
 
   return (
-    <View className="flex-row items-center justify-center w-full">
-      <Text type="title" className="text-md py-0 absolute left-2">
-        {formatPlaybackTime(
-          Math.floor(Math.min(progress.position, progress.duration)),
-        )}
+    <View className="flex-row items-center px-4">
+      <Text type="subtitle" className="w-12 text-center text-xs">
+        {formatTime(Math.floor(Math.min(progress.position, progress.duration)))}
       </Text>
       <Scrubber
-        width={width * 0.6}
+        width={width - 112 - 32}
         progress={ratio(progress.position, progress.duration)}
         buffer={ratio(progress.buffered, progress.duration)}
         onScrubEnd={async (value) => {
@@ -54,14 +53,12 @@ function AudioSeeker() {
           if (track?.id) await saveEpisodeProgress(track.id, newPosition);
         }}
       />
-      <Text type="title" className="text-md py-0 absolute right-2">
-        {formatPlaybackTime(Math.floor(progress.duration))}
+      <Text type="subtitle" className="w-12 text-center text-xs">
+        {formatTime(Math.floor(progress.duration))}
       </Text>
     </View>
   );
 }
-
-const HIDDEN = -(PANEL_HEIGHT + 20);
 
 export default function TrackPlayerStatusBar() {
   const { playing: isPlaying } = useIsPlaying();
@@ -85,10 +82,7 @@ export default function TrackPlayerStatusBar() {
         bottomPos.value = withSpring(HIDDEN, { damping: 30, stiffness: 200 });
         TrackPlayer.reset();
       } else {
-        bottomPos.value = withSpring(tabBarOffset, {
-          damping: 30,
-          stiffness: 200,
-        });
+        bottomPos.value = withSpring(tabBarOffset, { damping: 30, stiffness: 200 });
       }
     })
     .runOnJS(true);
@@ -106,59 +100,50 @@ export default function TrackPlayerStatusBar() {
             left: 8,
             right: 8,
             height: PANEL_HEIGHT,
-            backgroundColor: "#4b5563",
-            borderRadius: 24,
+            borderRadius: 20,
+            backgroundColor: "#1e293b", // slate-800
+            borderWidth: 1,
+            borderColor: "#334155",    // slate-700
+            overflow: "hidden",
           },
           animatedStyle,
         ]}
       >
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, gap: 4 }}>
-          <Text
-            type="title"
-            className="text-xl py-0 text-center"
-            numberOfLines={1}
-          >
+        {/* Drag handle */}
+        <View className="items-center pt-2 pb-1">
+          <View className="w-8 h-1 rounded-full bg-slate-600" />
+        </View>
+
+        <View className="px-4 gap-1">
+          <Text type="title" className="text-center" numberOfLines={1}>
             {currentTrack?.title}
           </Text>
-          <Text type="subtitle" className="py-0 text-center" numberOfLines={1}>
+          <Text type="subtitle" className="text-center" numberOfLines={1}>
             {currentTrack?.artist}
           </Text>
-          <AudioSeeker />
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 24,
-            }}
+        </View>
+
+        <AudioSeeker />
+
+        <View className="flex-row justify-center items-center gap-8 mt-1">
+          <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(-15)}>
+            <TabBarIcon name="play-back-circle" color="#9ca3af" size={40} />
+          </Pressable>
+          <Pressable
+            activeScale={0.85}
+            onPress={async () =>
+              isPlaying ? TrackPlayer.pause() : TrackPlayer.play()
+            }
           >
-            <Pressable activeScale={0.8}>
-              <TabBarIcon
-                onPress={() => TrackPlayer.seekBy(-15)}
-                name="play-back-circle"
-                color="white"
-                size={45}
-              />
-            </Pressable>
-            <Pressable activeScale={0.8}>
-              <TabBarIcon
-                onPress={async () =>
-                  isPlaying ? TrackPlayer.pause() : TrackPlayer.play()
-                }
-                name={isPlaying ? "pause-circle-sharp" : "play-circle-sharp"}
-                color="white"
-                size={60}
-              />
-            </Pressable>
-            <Pressable activeScale={0.8}>
-              <TabBarIcon
-                onPress={() => TrackPlayer.seekBy(15)}
-                name="play-forward-circle"
-                color="white"
-                size={45}
-              />
-            </Pressable>
-          </View>
+            <TabBarIcon
+              name={isPlaying ? "pause-circle-sharp" : "play-circle-sharp"}
+              color="white"
+              size={56}
+            />
+          </Pressable>
+          <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(15)}>
+            <TabBarIcon name="play-forward-circle" color="#9ca3af" size={40} />
+          </Pressable>
         </View>
       </Animated.View>
     </GestureDetector>

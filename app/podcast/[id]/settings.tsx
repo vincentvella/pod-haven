@@ -16,7 +16,7 @@ export default function Settings() {
   useEffect(() => {
     navigation.setOptions({
       title: "Settings",
-      headerTitleStyle: { fontSize: 24 },
+      headerTitleStyle: { fontSize: 18, color: "#fff" },
     });
   }, []);
 
@@ -49,28 +49,45 @@ export default function Settings() {
   };
 
   return (
-    <View className="flex-1 bg-slate-950 px-4">
-      <Text className="px-0">
-        Enter the podcast number you are caught up to
-      </Text>
-      <TextInput
-        className="bg-slate-800 text-slate-200 text-xl p-2 z-0 rounded-xl mb-2"
-        onChangeText={setPodcastNumber}
-      />
-      <Pressable
-        onPress={onSave}
-        className="bg-green-500 rounded-full p-2 items-center"
-      >
-        <Text type="subtitle">Save</Text>
-      </Pressable>
+    <View className="flex-1 bg-slate-950 px-4 pt-6 gap-6">
+      <View className="gap-3">
+        <View className="gap-1">
+          <Text type="title">Mark listened up to episode</Text>
+          <Text type="subtitle">
+            Enter the beginning of an episode title to dismiss all older episodes
+          </Text>
+        </View>
+        <TextInput
+          placeholder="Episode title…"
+          placeholderTextColor="#6b7280"
+          className="bg-slate-800 text-white text-base px-4 py-3 rounded-2xl"
+          onChangeText={setPodcastNumber}
+          value={podcastNumber}
+        />
+        <Pressable
+          onPress={onSave}
+          className="bg-green-500 rounded-full py-3 items-center"
+        >
+          <Text className="text-black font-semibold">Save</Text>
+        </Pressable>
+      </View>
 
-      <Text>To remove a podcast and all episodes, click the remove button</Text>
-      <Pressable
-        onPress={() => onRemove()}
-        className="rounded-full p-2 items-center border-red-500 border-2"
-      >
-        <Text type="subtitle">Remove</Text>
-      </Pressable>
+      <View className="h-px bg-slate-800" />
+
+      <View className="gap-3">
+        <View className="gap-1">
+          <Text type="title">Remove podcast</Text>
+          <Text type="subtitle">
+            Deletes this podcast and all its episodes permanently
+          </Text>
+        </View>
+        <Pressable
+          onPress={onRemove}
+          className="rounded-full py-3 items-center border border-red-500"
+        >
+          <Text className="text-red-500 font-semibold">Remove Podcast</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }

@@ -1,14 +1,52 @@
-import { ActivityIndicator, Alert, Image, TextInput, View } from "react-native";
+import { ActivityIndicator, ScrollView, TextInput, View } from "react-native";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Fragment, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { Pressable } from "@/components/Pressable";
 import { usePodcasts } from "@/db/hooks/podcasts";
 import { useRefresh, Podcast } from "@/hooks/useRefresh";
 import { addPodcast, removePodcastByFeedUrl } from "@/api/podcasts";
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import { router } from "expo-router";
+import { useTopPodcasts } from "@/hooks/useTopPodcasts";
+import { useRecentSearches } from "@/hooks/useRecentSearches";
+import PodcastCard from "@/components/PodcastCard";
+
+const GENRES = [
+  "True Crime", "News", "Comedy", "Science", "Technology",
+  "History", "Business", "Health & Fitness", "Sports", "Music",
+  "Education", "Fiction", "Society & Culture", "Kids & Family",
+];
+
+type PodcastItemProps = {
+  item: Podcast;
+  savedPodcast: Podcast | undefined;
+  settingPodcast: Podcast | undefined;
+  onPress: () => void;
+  onToggleSave: () => void;
+};
+
+const PodcastItem = memo(function PodcastItem({
+  item,
+  savedPodcast,
+  settingPodcast,
+  onPress,
+  onToggleSave,
+}: PodcastItemProps) {
+  return (
+    <PodcastCard
+      collectionName={item.collectionName}
+      artistName={item.artistName}
+      artworkUrl60={item.artworkUrl60}
+      artworkUrl600={item.artworkUrl600}
+      onPress={savedPodcast ? onPress : undefined}
+      onToggleSave={onToggleSave}
+      isSaved={!!savedPodcast}
+      isSaving={settingPodcast === item}
+    />
+  );
+});
 
 export default function SearchScreen() {
   const [settingPodcast, setSettingPodcast] = useState<Podcast>();
@@ -20,159 +58,186 @@ export default function SearchScreen() {
   const [error, setError] = useState<string | null>(null);
   const { data: savedPodcasts } = usePodcasts();
   const { refresh } = useRefresh();
+  const { podcasts: topPodcasts, loading: topLoading } = useTopPodcasts();
+  const { searches: recentSearches, addSearch, removeSearch } = useRecentSearches();
 
-  const search = async () => {
-    if (!input.trim()) return;
+  const search = useCallback(async (term?: string) => {
+    const query = term ?? input;
+    if (!query.trim()) return;
+    if (term) setInput(term);
     setLoading(true);
     setError(null);
     try {
-      const uri = `https://itunes.apple.com/search?term=${encodeURIComponent(input)}&entity=podcast`;
+      const uri = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=podcast`;
       const response = await fetch(uri);
       const data = await response.json();
       setSearched(true);
       setResultCount(data.resultCount);
+      addSearch(query.trim());
       const uniquePodcasts = (data.results as Podcast[]).filter(
         (podcast, index, self) =>
           index === self.findIndex((t) => t.feedUrl === podcast.feedUrl),
       );
       setResults(uniquePodcasts);
-    } catch (e) {
+    } catch {
       setError("Search failed. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [input, addSearch]);
 
-  const addPodcastToLibrary = async (podcast: Podcast) => {
+  const clearSearch = useCallback(() => {
+    setSearched(false);
+    setResults([]);
+    setInput("");
+    setError(null);
+  }, []);
+
+  const addPodcastToLibrary = useCallback(async (podcast: Podcast) => {
     setSettingPodcast(podcast);
     const inserted = await addPodcast(podcast);
     setSettingPodcast(undefined);
     if (inserted) refresh([inserted]);
-  };
+  }, [refresh]);
 
-  const removePodcastFromLibrary = async (podcast: Podcast) => {
+  const removePodcastFromLibrary = useCallback(async (podcast: Podcast) => {
     await removePodcastByFeedUrl(podcast.feedUrl ?? "");
-  };
+  }, []);
 
   const { top } = useSafeAreaInsets();
 
-  return (
-    <View className={`flex-1 bg-slate-950`} style={{ paddingTop: top }}>
-      <View className="bg-gray-950 p-2">
-        <Text type="title">Search</Text>
-        <View className="h-16">
-          <View className="flex-row">
-            <View className="bg-slate-200 rounded-l-xl p-4">
-              <TabBarIcon name="search" style={{ alignSelf: "center" }} />
+  const renderItem = useCallback(({ item }: ListRenderItemInfo<Podcast>) => {
+    const savedPodcast = savedPodcasts.find((p) => p.feedUrl === item.feedUrl);
+    return (
+      <PodcastItem
+        item={item}
+        savedPodcast={savedPodcast}
+        settingPodcast={settingPodcast}
+        onPress={() =>
+          savedPodcast ? router.navigate(`/podcast/${savedPodcast.id}`) : undefined
+        }
+        onToggleSave={() =>
+          savedPodcast
+            ? removePodcastFromLibrary(item)
+            : addPodcastToLibrary(item)
+        }
+      />
+    );
+  }, [savedPodcasts, settingPodcast, addPodcastToLibrary, removePodcastFromLibrary]);
+
+  const discoverHeader = (
+    <>
+      {recentSearches.length > 0 && (
+        <View className="pt-4 pb-2">
+          <Text type="subtitle" className="mb-2">Recent searches</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View className="flex-row gap-2 pr-3">
+              {recentSearches.map((term) => (
+                <View
+                  key={term}
+                  className="flex-row items-center bg-slate-700 rounded-full pl-4 pr-3 py-2 gap-2"
+                >
+                  <Pressable onPress={() => search(term)}>
+                    <Text type="body" className="text-white">{term}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => removeSearch(term)} hitSlop={8}>
+                    <TabBarIcon name="close" color="#9ca3af" size={12} />
+                  </Pressable>
+                </View>
+              ))}
             </View>
-            <TextInput
-              placeholder="Search"
-              className="flex-1 bg-slate-200 text-slate-800 text-3xl py-4 z-0 rounded-r-xl pr-20"
-              onChangeText={setInput}
-              value={input}
-              returnKeyType="search"
-              onSubmitEditing={search}
-            />
+          </ScrollView>
+        </View>
+      )}
+      <View className="pt-4 pb-2">
+        <Text type="subtitle" className="mb-2">Browse by genre</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View className="flex-row gap-2 pr-3">
+            {GENRES.map((genre) => (
+              <Pressable
+                key={genre}
+                onPress={() => search(genre)}
+                className="bg-slate-700 rounded-full px-4 py-2"
+              >
+                <Text type="body" className="text-white">{genre}</Text>
+              </Pressable>
+            ))}
           </View>
+        </ScrollView>
+      </View>
+      <View className="pt-4 pb-2">
+        <Text type="subtitle">Top podcasts</Text>
+      </View>
+    </>
+  );
+
+  return (
+    <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
+      {/* Search bar */}
+      <View className="px-4 pt-4 pb-3 gap-3">
+        <Text type="heading">Search</Text>
+        <View className="flex-row items-center bg-slate-800 rounded-2xl px-4 h-12 gap-3">
+          <TabBarIcon name="search" color="#6b7280" size={18} />
+          <TextInput
+            placeholder="Podcasts, episodes, topics…"
+            placeholderTextColor="#6b7280"
+            className="flex-1 text-white text-base"
+            onChangeText={setInput}
+            value={input}
+            returnKeyType="search"
+            onSubmitEditing={() => search()}
+          />
+          {input.length > 0 && (
+            <Pressable onPress={clearSearch} hitSlop={8}>
+              <TabBarIcon name="close-circle" color="#6b7280" size={18} />
+            </Pressable>
+          )}
           <Pressable
-            onPress={search}
-            activeScale={0.9}
-            className="w-20 h-16 bg-green-500 rounded-r-xl p-4 position-absolute -top-16 self-end"
+            onPress={() => search()}
+            className="bg-green-500 rounded-xl px-3 h-8 items-center justify-center"
           >
             {loading ? (
-              <ActivityIndicator color="black" style={{ alignSelf: "center" }} />
+              <ActivityIndicator color="black" size="small" />
             ) : (
-              <TabBarIcon
-                name="checkmark-sharp"
-                style={{ alignSelf: "center" }}
-              />
+              <Text className="text-black font-semibold text-sm">Go</Text>
             )}
           </Pressable>
         </View>
-        {error && (
-          <Text className="text-red-400 pb-2">{error}</Text>
-        )}
-        {searched && resultCount !== 0 && !error && (
-          <View className="flex-row pb-2">
-            <Text>Showing {resultCount} results</Text>
+        {error && <Text className="text-red-400 text-sm">{error}</Text>}
+        {searched && !error && (
+          <View className="flex-row items-center justify-between">
+            {resultCount > 0 && (
+              <Text type="subtitle">{resultCount} results for "{input}"</Text>
+            )}
+            <Pressable onPress={clearSearch} hitSlop={8}>
+              <Text className="text-green-500 text-sm">← Discover</Text>
+            </Pressable>
           </View>
         )}
       </View>
+
       <FlashList
-        extraData={savedPodcasts}
-        contentContainerStyle={{ paddingHorizontal: 7 }}
+        extraData={[savedPodcasts, settingPodcast]}
+        contentContainerStyle={{ paddingHorizontal: 12 }}
         keyExtractor={(item) => item.feedUrl ?? ""}
-        data={results}
-        renderItem={({ item }) => {
-          const savedPodcast = savedPodcasts.find(
-            (podcast) => podcast.feedUrl === item.feedUrl,
-          );
-          return (
-            <Fragment>
-              <Pressable
-                key={item.feedUrl}
-                className="bg-slate-800 rounded-xl p-4"
-                onPress={() =>
-                  savedPodcast
-                    ? router.navigate(`/podcast/${savedPodcast.id}`)
-                    : undefined
-                }
-              >
-                <View className="flex-row">
-                  {item.artworkUrl60 && (
-                    <Image
-                      source={{ uri: item.artworkUrl60 }}
-                      className="w-20 h-20 rounded-xl"
-                    />
-                  )}
-                  <View className="flex-1 ml-5">
-                    <Text
-                      type="title"
-                      className="pt-2 text-2xl"
-                      numberOfLines={2}
-                    >
-                      {item.collectionName}
-                    </Text>
-                    <Text type="subtitle" className="mt-1" numberOfLines={1}>
-                      {item.artistName}
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  disabled={settingPodcast === item}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  onPress={() => {
-                    savedPodcast
-                      ? removePodcastFromLibrary(item)
-                      : addPodcastToLibrary(item);
-                  }}
-                  className="bg-green-500 rounded-full p-4 self-end"
-                >
-                  {!!savedPodcast && (
-                    <TabBarIcon
-                      name="checkmark-sharp"
-                      style={{ alignSelf: "center" }}
-                    />
-                  )}
-                  {!savedPodcast &&
-                    (settingPodcast === item ? (
-                      <ActivityIndicator color="black" />
-                    ) : (
-                      <TabBarIcon name="add" style={{ alignSelf: "center" }} />
-                    ))}
-                </Pressable>
-              </Pressable>
-            </Fragment>
-          );
+        data={searched ? results : topPodcasts}
+        renderItem={renderItem}
+        ListHeaderComponent={!searched ? discoverHeader : undefined}
+        ItemSeparatorComponent={() => <View className="h-3" />}
+        ListEmptyComponent={() => {
+          if (searched && !loading) {
+            return (
+              <Text type="subtitle" className="text-center mt-8">
+                No results found
+              </Text>
+            );
+          }
+          if (!searched && topLoading) {
+            return <ActivityIndicator className="mt-8" color="white" />;
+          }
+          return null;
         }}
-        ItemSeparatorComponent={() => <View className="h-2" />}
-        ListEmptyComponent={() =>
-          searched && !loading ? (
-            <Text className="text-center mt-8 text-gray-400">
-              No results found
-            </Text>
-          ) : null
-        }
+        ListFooterComponent={() => <View className="h-32" />}
       />
     </View>
   );
