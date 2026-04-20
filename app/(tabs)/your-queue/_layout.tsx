@@ -1,5 +1,12 @@
-import TabLayout from "@/components/navigation/TabLayout";
+import { Slot } from "expo-router";
+import { View } from "react-native";
+import TrackPlayerStatusBar from "@/services/audio/TrackPlayerStatusBar";
 
 export default function YourQueueLayout() {
-  return <TabLayout />;
+  return (
+    <View style={{ flex: 1 }}>
+      <Slot />
+      <TrackPlayerStatusBar />
+    </View>
+  );
 }

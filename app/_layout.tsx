@@ -13,11 +13,23 @@ import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
 import { useColorScheme } from "@/services/theme/useColorScheme";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { db, expoDb } from "@/db/db";
 import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
 
 import "react-native-reanimated";
 import "../global.css";
+import { LogBox } from "react-native";
+
+LogBox.ignoreLogs([
+  // react-native SafeAreaView is deprecated in favour of react-native-safe-area-context;
+  // the warning originates from a third-party dependency we don't control.
+  "SafeAreaView has been deprecated",
+  // react-native-track-player sleep-timer methods are not exposed in the New Architecture
+  // Objective-C bridge; we don't use them so the warning is noise.
+  "can not be found in the Objective-C definition of the TrackPlayerModule",
+  "InteractionManager has been deprecated",
+]);
 
 function DrizzleStudio() {
   useDrizzleStudio(expoDb);
@@ -25,7 +37,7 @@ function DrizzleStudio() {
 }
 
 export const unstable_settings = {
-  initialRouteName: "(tabs)/your-library",
+  initialRouteName: "(tabs)",
 };
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -57,25 +69,27 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView>
-      {__DEV__ && <DrizzleStudio />}
-      <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-        <Stack initialRouteName="(tabs)/your-library">
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="podcast/[id]/index"
-            options={{
-              title: "",
-              headerBackTitleVisible: false,
-              headerTintColor: "#fff",
-            }}
-          />
-          <Stack.Screen
-            name="podcast/[id]/settings"
-            options={{ title: "", presentation: "modal", headerBackTitle: "" }}
-          />
-          <Stack.Screen name="+not-found" />
-        </Stack>
-      </ThemeProvider>
+      <SafeAreaProvider>
+        {__DEV__ && <DrizzleStudio />}
+        <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+          <Stack initialRouteName="(tabs)">
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="podcast/[id]/index"
+              options={{
+                title: "",
+                headerBackVisible: false,
+                headerTintColor: "#fff",
+              }}
+            />
+            <Stack.Screen
+              name="podcast/[id]/settings"
+              options={{ title: "", presentation: "modal", headerBackTitle: "" }}
+            />
+            <Stack.Screen name="+not-found" />
+          </Stack>
+        </ThemeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
