@@ -18,7 +18,7 @@ import DownloadButton from "@/components/DownloadButton";
 import { RefreshButton } from "@/components/RefreshButton";
 
 export default function QueueScreen() {
-  const [episodeLimit, setEpisodeLimit] = useState(100);
+  const [episodeLimit, setEpisodeLimit] = useState(25);
   const { data: episodes, updatedAt } =
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit);
   const loading = updatedAt === undefined;
@@ -26,7 +26,7 @@ export default function QueueScreen() {
   const onPressItem = async (index: number) => {
     // create slice of the episodes array from the index to the end of the array
     const episodesSlice = episodes.slice(index);
-    const tracks = await convertItemsToTracks(episodesSlice);
+    const tracks = convertItemsToTracks(episodesSlice);
     await TrackPlayer.reset();
     await TrackPlayer.add(tracks);
     const firstEpisode = episodesSlice[0];
@@ -42,7 +42,6 @@ export default function QueueScreen() {
     <View className={`flex-1 bg-slate-950`} style={{ paddingTop: top }}>
       <FlashList
         contentContainerStyle={{ paddingHorizontal: 7 }}
-        estimatedItemSize={114}
         ListHeaderComponent={
           <>
             <View className="flex-row items-center justify-center">
@@ -131,7 +130,7 @@ export default function QueueScreen() {
           episodes.length === episodeLimit ? (
             <Pressable
               className="items-center py-4 mb-52"
-              onPress={() => setEpisodeLimit((l) => l + 100)}
+              onPress={() => setEpisodeLimit((l) => l + 25)}
             >
               <Text className="text-green-500">Load more</Text>
             </Pressable>

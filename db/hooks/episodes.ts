@@ -4,7 +4,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 
 export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
-  limit = 100,
+  limit = 25,
 ) {
   return useLiveQuery(
     db
