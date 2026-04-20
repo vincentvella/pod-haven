@@ -1,7 +1,7 @@
 import { AddTrack } from "react-native-track-player";
 import { episodes as episodesTable } from "@/db/schema";
 import { useReverseChronologicalUnwatchedEpisodesWithPodcastInfo } from "@/db/hooks/episodes";
-import { documentDirectory, getInfoAsync } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { getFileExtension } from "@/services/fs/getFileExtension";
 
 export type Episode = typeof episodesTable.$inferSelect;
@@ -23,34 +23,28 @@ export function convertItunesDuraitonToSeconds(itunesDuration: string) {
   }
 }
 
-export async function convertItemsToTracks(
+export function convertItemsToTracks(
   items: ReturnType<
     typeof useReverseChronologicalUnwatchedEpisodesWithPodcastInfo
   >["data"],
-): Promise<AddTrack[]> {
-  const results = await Promise.all(
-    items.map(async (item) => {
-      if (!item.episodes.enclosures || item.episodes.enclosures.length === 0) {
-        return null;
-      }
-      const { exists, uri } = await getInfoAsync(
-        `${documentDirectory}${item.episodes.id}.${getFileExtension(item.episodes.enclosures[0].url)}`,
-      );
-      return {
-        id: item.episodes.episodeId,
-        title: item.episodes.title ?? "",
-        url: exists ? uri : item.episodes.enclosures[0].url,
-        artist: item.podcasts?.collectionName ?? "",
-        artwork: item.podcasts?.artworkUrl600 ?? "",
-        duration: convertItunesDuraitonToSeconds(
-          item.episodes.itunes_duration ?? "00",
-        ),
-        headers: {
-          id: `${item.episodes.id}`,
-          ext: getFileExtension(item.episodes.enclosures[0].url),
-        },
-      } satisfies AddTrack;
-    }),
-  );
-  return results.filter((t): t is AddTrack => t !== null);
+): AddTrack[] {
+  const results: AddTrack[] = [];
+  for (const item of items) {
+    const { episodes, podcasts } = item;
+    if (!episodes.episodeId) continue;
+    if (!episodes.enclosures || episodes.enclosures.length === 0) continue;
+    const enclosureUrl = episodes.enclosures[0].url;
+    const ext = getFileExtension(enclosureUrl);
+    const file = new File(Paths.document, `${episodes.id}.${ext}`);
+    results.push({
+      id: episodes.episodeId,
+      title: episodes.title ?? "",
+      url: file.exists ? file.uri : enclosureUrl,
+      artist: podcasts?.collectionName ?? "",
+      artwork: podcasts?.artworkUrl600 ?? "",
+      duration: convertItunesDuraitonToSeconds(episodes.itunes_duration ?? "00"),
+      headers: { id: `${episodes.id}`, ext },
+    });
+  }
+  return results;
 }

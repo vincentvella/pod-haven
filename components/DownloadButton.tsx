@@ -2,9 +2,8 @@ import {
   DownloadProgressData,
   FileSystemNetworkTaskProgressCallback,
   createDownloadResumable,
-  documentDirectory,
-  getInfoAsync,
-} from "expo-file-system";
+} from "expo-file-system/legacy";
+import { File, Paths } from "expo-file-system";
 import CircularProgress from "react-native-circular-progress-indicator";
 import { Pressable } from "./Pressable";
 import { TabBarIcon } from "./navigation/TabBarIcon";
@@ -20,9 +19,7 @@ export default function DownloadButton({ uri, id }: DownloadButtonProps) {
   const [isAttemptingToDownload, setIsAttemptingToDownload] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [progress, setProgress] = useState(0);
-  const fileName = useRef<string>(
-    `${documentDirectory}${id}.${getFileExtension(uri)}`,
-  );
+  const file = useRef(new File(Paths.document, `${id}.${getFileExtension(uri)}`));
   const onDownloadProgress: FileSystemNetworkTaskProgressCallback<
     DownloadProgressData
   > = ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
@@ -51,7 +48,7 @@ export default function DownloadButton({ uri, id }: DownloadButtonProps) {
     setIsAttemptingToDownload(true);
     const downloadResumable = createDownloadResumable(
       uri,
-      fileName.current,
+      file.current.uri,
       {},
       onDownloadProgress,
     );
@@ -59,13 +56,9 @@ export default function DownloadButton({ uri, id }: DownloadButtonProps) {
   };
 
   useEffect(() => {
-    async function checkDownloaded() {
-      const { exists } = await getInfoAsync(fileName.current);
-      if (exists) {
-        setDownloaded(true);
-      }
+    if (file.current.exists) {
+      setDownloaded(true);
     }
-    checkDownloaded();
   }, []);
 
   const isDownloading =

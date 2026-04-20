@@ -11,8 +11,9 @@ import { useGlobalSearchParams, useNavigation, router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, TextInput, View } from "react-native";
 
-function getId(id: string | string[]): number {
-  if (typeof id === "string") return parseInt(id ?? "0");
+function getId(id: string | string[] | undefined): number {
+  if (!id) return 0;
+  if (typeof id === "string") return parseInt(id);
   return parseInt(id[0] ?? "0");
 }
 
