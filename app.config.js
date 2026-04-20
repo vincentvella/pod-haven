@@ -45,7 +45,19 @@ export default {
       output: "static",
       favicon: "./assets/images/favicon.png",
     },
-    plugins: ["expo-router", "expo-build-properties"],
+    plugins: [
+      "expo-router",
+      [
+        "expo-build-properties",
+        {
+          ios: { newArchEnabled: true },
+          android: { newArchEnabled: true },
+        },
+      ],
+      "expo-font",
+      "expo-image",
+      "expo-web-browser",
+    ],
     experiments: {
       typedRoutes: true,
     },
