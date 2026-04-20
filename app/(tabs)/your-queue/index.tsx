@@ -1,4 +1,4 @@
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, RefreshControl, View } from "react-native";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/Pressable";
@@ -15,6 +15,9 @@ import { stripHtml } from "@/utils/html";
 import ProgressBar from "@/components/ProgressBar";
 import DownloadButton from "@/components/DownloadButton";
 import { RefreshButton } from "@/components/RefreshButton";
+import { TabBarIcon } from "@/components/navigation/TabBarIcon";
+import { dismissEpisode, markEpisodeAsListened } from "@/services/audio/progressHandlers";
+import { useRefresh } from "@/hooks/useRefresh";
 
 type EpisodeWithPodcast = ReturnType<
   typeof useReverseChronologicalUnwatchedEpisodesWithPodcastInfo
@@ -23,9 +26,11 @@ type EpisodeWithPodcast = ReturnType<
 type QueueItemProps = {
   item: EpisodeWithPodcast;
   onPress: () => void;
+  onMarkListened: () => void;
+  onDismiss: () => void;
 };
 
-const QueueEpisodeItem = memo(function QueueEpisodeItem({ item, onPress }: QueueItemProps) {
+const QueueEpisodeItem = memo(function QueueEpisodeItem({ item, onPress, onMarkListened, onDismiss }: QueueItemProps) {
   return (
     <Pressable onPress={onPress} className="bg-slate-800 rounded-xl p-2">
       <View className="flex-row">
@@ -55,6 +60,12 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({ item, onPress }: Queue
           uri={item.episodes.enclosures?.[0]?.url ?? ""}
         />
         <View className="flex-1" />
+        <Pressable onPress={onDismiss} hitSlop={8} className="mr-3">
+          <TabBarIcon name="close-circle-outline" color="#9ca3af" size={28} />
+        </Pressable>
+        <Pressable onPress={onMarkListened} hitSlop={8}>
+          <TabBarIcon name="checkmark-circle-outline" color="#22c55e" size={28} />
+        </Pressable>
       </View>
       {!!item.episodes.progress && (
         <ProgressBar
@@ -74,6 +85,7 @@ export default function QueueScreen() {
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit);
   const loading = updatedAt === undefined;
   const { top } = useSafeAreaInsets();
+  const { refresh, status } = useRefresh();
 
   const onPressItem = useCallback(
     async (index: number) => {
@@ -92,7 +104,12 @@ export default function QueueScreen() {
 
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<EpisodeWithPodcast>) => (
-      <QueueEpisodeItem item={item} onPress={() => onPressItem(index)} />
+      <QueueEpisodeItem
+        item={item}
+        onPress={() => onPressItem(index)}
+        onMarkListened={() => markEpisodeAsListened(item.episodes.episodeId ?? "")}
+        onDismiss={() => dismissEpisode(item.episodes.id)}
+      />
     ),
     [onPressItem],
   );
@@ -104,6 +121,13 @@ export default function QueueScreen() {
         data={episodes}
         keyExtractor={(item) => item.episodes.episodeId ?? String(item.episodes.id)}
         renderItem={renderItem}
+        refreshControl={
+          <RefreshControl
+            refreshing={status !== "idle"}
+            onRefresh={() => refresh()}
+            tintColor="#fff"
+          />
+        }
         ListHeaderComponent={
           <>
             <View className="flex-row items-center justify-center">

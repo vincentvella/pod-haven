@@ -12,3 +12,7 @@ export async function markEpisodeAsListened(id: string) {
 export async function saveEpisodeProgress(id: string, progress: number) {
   await db.update(episodes).set({ progress }).where(eq(episodes.episodeId, id));
 }
+
+export async function dismissEpisode(id: number) {
+  await db.update(episodes).set({ dismissed: true }).where(eq(episodes.id, id));
+}

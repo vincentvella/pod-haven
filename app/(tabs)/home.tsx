@@ -1,4 +1,4 @@
-import { ActivityIndicator, Image } from "react-native";
+import { ActivityIndicator, Image, RefreshControl } from "react-native";
 import { View } from "react-native";
 import { usePodcasts } from "@/db/hooks/podcasts";
 import { Text } from "@/components/Text";
@@ -48,7 +48,7 @@ export default function HomeScreen() {
   const { top } = useSafeAreaInsets();
   const { data: savedPodcasts, updatedAt } = usePodcasts();
   const loading = updatedAt === undefined;
-  const { refresh } = useRefresh();
+  const { refresh, status } = useRefresh();
   const hasFetchedOnMount = useRef(false);
 
   useEffect(() => {
@@ -68,6 +68,13 @@ export default function HomeScreen() {
         keyExtractor={keyExtractor}
         data={savedPodcasts}
         renderItem={renderItem}
+        refreshControl={
+          <RefreshControl
+            refreshing={status !== "idle"}
+            onRefresh={refresh}
+            tintColor="#fff"
+          />
+        }
         ListHeaderComponent={
           <View className="bg-gray-950 px-4">
             <Text type="title">Your Library</Text>
