@@ -3,7 +3,7 @@ import {
   podcasts as podcastsTable,
   episodes as episodesTable,
 } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { parseFeedItems, RssItem } from "@/services/rss/parseRss";
 
 type Podcast = typeof podcastsTable.$inferSelect;
@@ -91,4 +91,29 @@ export async function fetchNewPodcasts(
       await insertAll(rows);
     }
   }
+}
+
+
+export async function addPodcast(podcast: Omit<Podcast, "id">): Promise<Podcast> {
+  const [inserted] = await db.insert(podcastsTable).values(podcast).returning();
+  return inserted;
+}
+
+export async function removePodcast(podcastId: number): Promise<void> {
+  await db.delete(podcastsTable).where(eq(podcastsTable.id, podcastId));
+  await db.delete(episodesTable).where(eq(episodesTable.podcastId, podcastId));
+}
+
+export async function removePodcastByFeedUrl(feedUrl: string): Promise<void> {
+  await db.delete(podcastsTable).where(eq(podcastsTable.feedUrl, feedUrl));
+}
+
+export async function dismissEpisodesOlderThan(
+  podcastId: number,
+  olderThan: number,
+): Promise<void> {
+  await db
+    .update(episodesTable)
+    .set({ dismissed: true })
+    .where(and(lt(episodesTable.created, olderThan), eq(episodesTable.podcastId, podcastId)));
 }

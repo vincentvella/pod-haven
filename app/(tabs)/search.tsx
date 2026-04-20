@@ -1,18 +1,14 @@
 import { ActivityIndicator, Alert, Image, TextInput, View } from "react-native";
-import { db } from "@/db/db";
-import { podcasts as podcastTable } from "@/db/schema";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Fragment, useState } from "react";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { Pressable } from "@/components/Pressable";
-import { eq } from "drizzle-orm";
 import { usePodcasts } from "@/db/hooks/podcasts";
-import { useRefresh } from "@/hooks/useRefresh";
+import { useRefresh, Podcast } from "@/hooks/useRefresh";
+import { addPodcast, removePodcastByFeedUrl } from "@/api/podcasts";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
-
-export type Podcast = typeof podcastTable.$inferSelect;
 
 export default function SearchScreen() {
   const [settingPodcast, setSettingPodcast] = useState<Podcast>();
@@ -49,15 +45,13 @@ export default function SearchScreen() {
 
   const addPodcastToLibrary = async (podcast: Podcast) => {
     setSettingPodcast(podcast);
-    const [inserted] = await db.insert(podcastTable).values(podcast).returning();
+    const inserted = await addPodcast(podcast);
     setSettingPodcast(undefined);
     if (inserted) refresh([inserted]);
   };
 
   const removePodcastFromLibrary = async (podcast: Podcast) => {
-    await db
-      .delete(podcastTable)
-      .where(eq(podcastTable.feedUrl, podcast.feedUrl ?? ""));
+    await removePodcastByFeedUrl(podcast.feedUrl ?? "");
   };
 
   const { top } = useSafeAreaInsets();

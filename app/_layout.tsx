@@ -53,9 +53,7 @@ export default function RootLayout() {
   }, [error]);
 
   const colorScheme = useColorScheme();
-  const [loaded] = useFonts({
-    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
-  });
+  const [loaded] = useFonts({});
 
   useEffect(() => {
     if (loaded && success && initializedTrackPlayer) {

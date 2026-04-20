@@ -18,14 +18,9 @@ import { Link, useGlobalSearchParams, useNavigation } from "expo-router";
 import { memo, useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 import TrackPlayer from "react-native-track-player";
+import { getId } from "@/utils/getId";
 
 type Episode = typeof episodesTable.$inferSelect;
-
-function getId(id: string | string[] | undefined): number {
-  if (!id) return 0;
-  if (typeof id === "string") return parseInt(id);
-  return parseInt(id[0] ?? "0");
-}
 
 type EpisodeItemProps = {
   item: Episode;
