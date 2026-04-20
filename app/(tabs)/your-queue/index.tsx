@@ -2,10 +2,9 @@ import { ActivityIndicator, View } from "react-native";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { useReverseChronologicalUnwatchedEpisodesWithPodcastInfo } from "@/db/hooks/episodes";
-import { Fragment, useState } from "react";
-import { FlashList } from "@shopify/flash-list";
+import { memo, useCallback, useState } from "react";
+import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import TrackPlayer from "react-native-track-player";
 import {
   convertItemsToTracks,
@@ -17,100 +16,103 @@ import ProgressBar from "@/components/ProgressBar";
 import DownloadButton from "@/components/DownloadButton";
 import { RefreshButton } from "@/components/RefreshButton";
 
+type EpisodeWithPodcast = ReturnType<
+  typeof useReverseChronologicalUnwatchedEpisodesWithPodcastInfo
+>["data"][number];
+
+type QueueItemProps = {
+  item: EpisodeWithPodcast;
+  onPress: () => void;
+};
+
+const QueueEpisodeItem = memo(function QueueEpisodeItem({ item, onPress }: QueueItemProps) {
+  return (
+    <Pressable onPress={onPress} className="bg-slate-800 rounded-xl p-2">
+      <View className="flex-row">
+        <Image
+          source={item.podcasts?.artworkUrl600 ?? ""}
+          className="w-12 h-12 rounded-xl self-center"
+          contentFit="cover"
+        />
+        <View className="flex-1 ml-2">
+          <Text type="title" className="p-0 text-md flex-1 ml-2" numberOfLines={2}>
+            {item.episodes.title}
+          </Text>
+          <Text type="subtitle" className="p-0 text-sm flex-1 ml-2 opacity-80" numberOfLines={2}>
+            {new Date(item.episodes.created ?? 0).toLocaleDateString()}
+          </Text>
+        </View>
+      </View>
+      <Text type="title" className="pt-1 text-sm opacity-80" numberOfLines={2}>
+        {item.podcasts?.artistName}
+      </Text>
+      <Text type="title" className="pt-1 text-sm" numberOfLines={2}>
+        {stripHtml(item.episodes.description ?? "<div></div>")}
+      </Text>
+      <View className="flex-row items-center pb-2">
+        <DownloadButton
+          id={item.episodes.id}
+          uri={item.episodes.enclosures?.[0]?.url ?? ""}
+        />
+        <View className="flex-1" />
+      </View>
+      {!!item.episodes.progress && (
+        <ProgressBar
+          progress={item.episodes.progress}
+          duration={convertItunesDuraitonToSeconds(item.episodes.itunes_duration ?? "00")}
+        />
+      )}
+    </Pressable>
+  );
+});
+
+const Separator = () => <View className="h-2" />;
+
 export default function QueueScreen() {
   const [episodeLimit, setEpisodeLimit] = useState(25);
   const { data: episodes, updatedAt } =
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit);
   const loading = updatedAt === undefined;
-
-  const onPressItem = async (index: number) => {
-    // create slice of the episodes array from the index to the end of the array
-    const episodesSlice = episodes.slice(index);
-    const tracks = convertItemsToTracks(episodesSlice);
-    await TrackPlayer.reset();
-    await TrackPlayer.add(tracks);
-    const firstEpisode = episodesSlice[0];
-    if (firstEpisode.episodes.progress) {
-      await TrackPlayer.seekTo(firstEpisode.episodes.progress);
-    }
-    await TrackPlayer.play();
-  };
-
   const { top } = useSafeAreaInsets();
+
+  const onPressItem = useCallback(
+    async (index: number) => {
+      const episodesSlice = episodes.slice(index);
+      const tracks = convertItemsToTracks(episodesSlice);
+      await TrackPlayer.reset();
+      await TrackPlayer.add(tracks);
+      const firstEpisode = episodesSlice[0];
+      if (firstEpisode.episodes.progress) {
+        await TrackPlayer.seekTo(firstEpisode.episodes.progress);
+      }
+      await TrackPlayer.play();
+    },
+    [episodes],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<EpisodeWithPodcast>) => (
+      <QueueEpisodeItem item={item} onPress={() => onPressItem(index)} />
+    ),
+    [onPressItem],
+  );
 
   return (
     <View className={`flex-1 bg-slate-950`} style={{ paddingTop: top }}>
       <FlashList
         contentContainerStyle={{ paddingHorizontal: 7 }}
+        data={episodes}
+        keyExtractor={(item) => item.episodes.episodeId ?? String(item.episodes.id)}
+        renderItem={renderItem}
         ListHeaderComponent={
           <>
             <View className="flex-row items-center justify-center">
               <Text type="title">Your Queue</Text>
             </View>
-            {/* Add Refresh button for refreshing the queue */}
             <RefreshButton />
           </>
         }
-        data={episodes}
-        renderItem={({ item, index }) => (
-          <Fragment key={item.episodes.episodeId}>
-            <Pressable
-              onPress={() => onPressItem(index)}
-              key={item.episodes.episodeId}
-              className="bg-slate-800 rounded-xl p-2"
-            >
-              <View className="flex-row">
-                <Image
-                  source={item.podcasts?.artworkUrl600 ?? ""}
-                  className="w-12 h-12 rounded-xl self-center"
-                  contentFit="cover"
-                />
-                <View className="flex-1 ml-2">
-                  <Text
-                    type="title"
-                    className="p-0 text-md flex-1 ml-2"
-                    numberOfLines={2}
-                  >
-                    {item.episodes.title}
-                  </Text>
-                  <Text
-                    type="subtitle"
-                    className="p-0 text-sm flex-1 ml-2 opacity-80"
-                    numberOfLines={2}
-                  >
-                    {new Date(item.episodes.created ?? 0).toLocaleDateString()}
-                  </Text>
-                </View>
-              </View>
-              <Text
-                type="title"
-                className="pt-1 text-sm opacity-80"
-                numberOfLines={2}
-              >
-                {item.podcasts?.artistName}
-              </Text>
-              <Text type="title" className="pt-1 text-sm" numberOfLines={2}>
-                {stripHtml(item.episodes.description ?? "<div></div>")}
-              </Text>
-              <View className="flex-row items-center pb-2">
-                <DownloadButton
-                  id={item.episodes.id}
-                  uri={item.episodes.enclosures?.[0]?.url ?? ""}
-                />
-                <View className="flex-1" />
-              </View>
-              {!!item.episodes.progress && (
-                <ProgressBar
-                  progress={item.episodes.progress}
-                  duration={convertItunesDuraitonToSeconds(
-                    item.episodes.itunes_duration ?? "00",
-                  )}
-                />
-              )}
-            </Pressable>
-          </Fragment>
-        )}
-        ItemSeparatorComponent={() => <View className="h-2" />}
+        ItemSeparatorComponent={Separator}
         ListEmptyComponent={() =>
           loading ? (
             <ActivityIndicator className="mt-8" color="white" />
