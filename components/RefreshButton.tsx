@@ -22,7 +22,7 @@ export function RefreshButton() {
     <>
       <Pressable
         className="bg-green-500 rounded-full p-2 mx-12 items-center mb-2"
-        onPress={refresh}
+        onPress={() => refresh()}
       >
         <View className="flex-row justify-center items-center">
           <TabBarIcon

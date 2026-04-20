@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import React from "react";
 import { View, useWindowDimensions } from "react-native";
-import Slider, { ISlider } from "rn-video-slider";
+import Scrubber from "./Scrubber";
 
 export default function ProgressBar({
   progress,
@@ -9,20 +9,17 @@ export default function ProgressBar({
   progress: number;
   duration: number;
 }) {
-  const ref = useRef<ISlider>(null);
   const { width } = useWindowDimensions();
-
-  useEffect(() => {
-    if (ref.current) {
-      const state =
-        Math.floor(Math.min(progress, duration)) / Math.floor(duration);
-      ref.current.setProgress(state);
-    }
-  }, [progress]);
+  const ratio = duration > 0 ? Math.max(0, Math.min(1, progress / duration)) : 0;
 
   return (
     <View className="flex-row items-center justify-center w-full">
-      <Slider width={width * 0.9} ref={ref} tapActive={false} thumbSize={0} />
+      <Scrubber
+        width={width * 0.9}
+        progress={ratio}
+        tapActive={false}
+        thumbSize={0}
+      />
     </View>
   );
 }

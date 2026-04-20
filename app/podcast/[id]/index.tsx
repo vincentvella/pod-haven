@@ -19,8 +19,9 @@ import { Fragment, useEffect, useState } from "react";
 import { ActivityIndicator, Image, View } from "react-native";
 import TrackPlayer from "react-native-track-player";
 
-function getId(id: string | string[]): number {
-  if (typeof id === "string") return parseInt(id ?? "0");
+function getId(id: string | string[] | undefined): number {
+  if (!id) return 0;
+  if (typeof id === "string") return parseInt(id);
   return parseInt(id[0] ?? "0");
 }
 
@@ -65,7 +66,7 @@ export default function Podcast() {
       .from(podcasts)
       .where(eq(podcasts.id, episode.podcastId ?? -1));
     if (!pod) return null;
-    const tracks = await convertItemsToTracks([{ episodes: episode, podcasts: pod }]);
+    const tracks = convertItemsToTracks([{ episodes: episode, podcasts: pod }]);
     return { tracks, episode };
   };
 
@@ -91,7 +92,6 @@ export default function Podcast() {
   return (
     <View className="flex-1 bg-slate-950">
       <FlashList
-        estimatedItemSize={161}
         ListHeaderComponent={
           <View className="bg-gray-950 p-4">
             <Image

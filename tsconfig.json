@@ -13,5 +13,8 @@
     "expo-env.d.ts",
     "nativewind-env.d.ts",
     "utils/audio/service.js"
+  ],
+  "exclude": [
+    "node_modules"
   ]
 }
