@@ -1,6 +1,7 @@
 import { fetchNewPodcasts } from "@/api/podcasts";
 import { usePodcasts } from "@/db/hooks/podcasts";
 import { useState } from "react";
+
 import { podcasts } from "@/db/schema";
 
 export type Podcast = typeof podcasts.$inferSelect;
@@ -16,11 +17,13 @@ export function useRefresh() {
   const [savingEpisodes, setSavingEpisodes] = useState(0);
   const [error, setError] = useState<Error | null>(null);
 
-  const refresh = async () => {
+  const refresh = async (override?: Podcast[]) => {
+    const podcasts = override ?? savedPodcasts;
     setError(null);
+    await new Promise<void>((resolve) => requestIdleCallback(() => resolve()));
     try {
       await fetchNewPodcasts(
-        savedPodcasts,
+        podcasts,
         (podcast, position, total) => {
           setStatus("discovering");
           setCurrentPodcast(podcast);

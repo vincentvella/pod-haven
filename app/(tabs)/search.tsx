@@ -8,6 +8,7 @@ import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { Pressable } from "@/components/Pressable";
 import { eq } from "drizzle-orm";
 import { usePodcasts } from "@/db/hooks/podcasts";
+import { useRefresh } from "@/hooks/useRefresh";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 
@@ -22,6 +23,7 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: savedPodcasts } = usePodcasts();
+  const { refresh } = useRefresh();
 
   const search = async () => {
     if (!input.trim()) return;
@@ -47,8 +49,9 @@ export default function SearchScreen() {
 
   const addPodcastToLibrary = async (podcast: Podcast) => {
     setSettingPodcast(podcast);
-    await db.insert(podcastTable).values(podcast);
+    const [inserted] = await db.insert(podcastTable).values(podcast).returning();
     setSettingPodcast(undefined);
+    if (inserted) refresh([inserted]);
   };
 
   const removePodcastFromLibrary = async (podcast: Podcast) => {
@@ -102,7 +105,6 @@ export default function SearchScreen() {
         )}
       </View>
       <FlashList
-        estimatedItemSize={114}
         extraData={savedPodcasts}
         contentContainerStyle={{ paddingHorizontal: 7 }}
         keyExtractor={(item) => item.feedUrl ?? ""}

@@ -18,15 +18,15 @@ export default function HomeScreen() {
   const hasFetchedOnMount = useRef(false);
 
   useEffect(() => {
-    if (hasFetchedOnMount.current || !savedPodcasts?.length) return;
+    // Only auto-refresh once per app session, and only when the DB is ready
+    if (hasFetchedOnMount.current || updatedAt === undefined) return;
     hasFetchedOnMount.current = true;
-    refresh();
-  }, [savedPodcasts]);
+    if (savedPodcasts?.length) refresh();
+  }, [updatedAt]);
   return (
     <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
       <FlashList
         keyExtractor={(item) => item.feedUrl ?? ""}
-        estimatedItemSize={113}
         data={savedPodcasts}
         ListHeaderComponent={
           <View className="bg-gray-950 px-4">
