@@ -3,7 +3,6 @@ import { View } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
   runOnJS,
 } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -36,12 +35,12 @@ export default function Scrubber({
 
   useEffect(() => {
     if (!scrubbing.value) {
-      displayProgress.value = withTiming(progress, { duration: 250 });
+      displayProgress.value = progress;
     }
   }, [progress]);
 
   useEffect(() => {
-    displayBuffer.value = withTiming(buffer, { duration: 250 });
+    displayBuffer.value = buffer;
   }, [buffer]);
 
   const emitStart = () => onScrubStart?.();

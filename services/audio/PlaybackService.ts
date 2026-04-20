@@ -2,7 +2,7 @@ import TrackPlayer, { Event } from "react-native-track-player";
 import { markEpisodeAsListened, saveEpisodeProgress } from "./progressHandlers";
 import { File, Paths } from "expo-file-system";
 
-const PROGRESS_SAVE_INTERVAL_MS = 15_000;
+const PROGRESS_SAVE_INTERVAL_MS = 1_000;
 let lastProgressSaveTime = 0;
 
 module.exports = async function () {
@@ -20,7 +20,7 @@ module.exports = async function () {
       TrackPlayer.getActiveTrack(),
       TrackPlayer.getPosition(),
     ]);
-    if (track && position > 0) {
+    if (track?.id && position > 0) {
       lastProgressSaveTime = Date.now();
       await saveEpisodeProgress(track.id, Math.floor(position));
     }
@@ -55,11 +55,11 @@ module.exports = async function () {
         return;
       }
       if (Math.ceil(lastPosition) >= (lastTrack.duration ?? 0)) {
-        await markEpisodeAsListened(lastTrack.id);
+        if (lastTrack.id) await markEpisodeAsListened(lastTrack.id);
         const file = new File(Paths.document, `${lastTrack.headers?.id}.${lastTrack.headers?.ext}`);
         if (file.exists) file.delete();
       } else {
-        if (lastPosition !== 0) {
+        if (lastTrack.id && lastPosition !== 0) {
           await saveEpisodeProgress(lastTrack.id, lastPosition);
         }
       }
@@ -71,7 +71,7 @@ module.exports = async function () {
     async ({ position }) => {
       if (Date.now() - lastProgressSaveTime < PROGRESS_SAVE_INTERVAL_MS) return;
       const track = await TrackPlayer.getActiveTrack();
-      if (track && Math.floor(position) > 0) {
+      if (track?.id && Math.floor(position) > 0) {
         lastProgressSaveTime = Date.now();
         await saveEpisodeProgress(track.id, Math.floor(position));
       }

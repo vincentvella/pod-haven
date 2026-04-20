@@ -8,6 +8,7 @@ import TrackPlayer, {
   useIsPlaying,
 } from "react-native-track-player";
 import Scrubber from "@/components/Scrubber";
+import { saveEpisodeProgress } from "./progressHandlers";
 import { useEffect } from "react";
 import Animated, {
   useSharedValue,
@@ -32,7 +33,7 @@ function ratio(n: number, d: number) {
 }
 
 function AudioSeeker() {
-  const progress = useProgress();
+  const progress = useProgress(500);
   const { width } = useWindowDimensions();
 
   return (
@@ -47,7 +48,10 @@ function AudioSeeker() {
         progress={ratio(progress.position, progress.duration)}
         buffer={ratio(progress.buffered, progress.duration)}
         onScrubEnd={async (value) => {
-          await TrackPlayer.seekTo(progress.duration * value);
+          const newPosition = Math.floor(progress.duration * value);
+          await TrackPlayer.seekTo(newPosition);
+          const track = await TrackPlayer.getActiveTrack();
+          if (track?.id) await saveEpisodeProgress(track.id, newPosition);
         }}
       />
       <Text type="title" className="text-md py-0 absolute right-2">
