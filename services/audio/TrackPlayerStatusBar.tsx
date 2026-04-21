@@ -23,6 +23,7 @@ import UpNextSheet, { UpNextSheetRef } from "./UpNextSheet";
 import ShowNotesSheet, { ShowNotesSheetRef } from "./ShowNotesSheet";
 import BookmarksSheet, { BookmarksSheetRef } from "./BookmarksSheet";
 import ChaptersSheet, { ChaptersSheetRef } from "./ChaptersSheet";
+import TranscriptSheet, { TranscriptSheetRef } from "./TranscriptSheet";
 
 const PANEL_HEIGHT = 208;
 const HIDDEN = -(PANEL_HEIGHT + 20);
@@ -89,6 +90,7 @@ export default function TrackPlayerStatusBar() {
   const showNotesRef = useRef<ShowNotesSheetRef>(null);
   const bookmarksRef = useRef<BookmarksSheetRef>(null);
   const chaptersRef = useRef<ChaptersSheetRef>(null);
+  const transcriptRef = useRef<TranscriptSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
@@ -195,6 +197,7 @@ export default function TrackPlayerStatusBar() {
     <ShowNotesSheet ref={showNotesRef} />
     <BookmarksSheet ref={bookmarksRef} />
     <ChaptersSheet ref={chaptersRef} />
+    <TranscriptSheet ref={transcriptRef} />
     <GestureDetector gesture={pan}>
       <Animated.View
         style={[
@@ -286,6 +289,15 @@ export default function TrackPlayerStatusBar() {
                 className="bg-slate-700 rounded-lg px-2 py-1"
               >
                 <TabBarIcon name="document-text-outline" color="#9ca3af" size={14} />
+              </Pressable>
+            )}
+            {currentTrack?.id && (
+              <Pressable
+                hitSlop={10}
+                onPress={() => transcriptRef.current?.open(currentTrack.id!)}
+                className="bg-slate-700 rounded-lg px-2 py-1"
+              >
+                <TabBarIcon name="chatbubble-ellipses-outline" color="#9ca3af" size={14} />
               </Pressable>
             )}
             {currentTrack?.id && (

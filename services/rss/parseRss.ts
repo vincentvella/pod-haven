@@ -10,6 +10,7 @@ export interface RssItem {
   itunes_duration: string | null;
   itunes_episode_type: string | null;
   chaptersUrl: string | null;
+  transcriptUrl: string | null;
 }
 
 function getTagContent(xml: string, tag: string): string | null {
@@ -52,6 +53,26 @@ function parsePodcastChaptersUrl(itemXml: string): string | null {
   return itemXml.match(re)?.[1] ?? null;
 }
 
+// Prefer JSON/SRT/VTT/plain; return the first viable transcript URL.
+function parsePodcastTranscriptUrl(itemXml: string): string | null {
+  const re = /<podcast:transcript([^>]+)\/?>/gi;
+  const preferred = ["application/json", "application/srt", "text/vtt", "text/plain", "text/html"];
+  const found: { url: string; type: string }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(itemXml)) !== null) {
+    const attrs = m[1];
+    const url = attrs.match(/url="([^"]+)"/i)?.[1];
+    const type = attrs.match(/type="([^"]+)"/i)?.[1] ?? "";
+    if (url) found.push({ url, type: type.toLowerCase() });
+  }
+  if (!found.length) return null;
+  for (const p of preferred) {
+    const hit = found.find((f) => f.type === p);
+    if (hit) return hit.url;
+  }
+  return found[0].url;
+}
+
 function parseItem(itemXml: string): RssItem {
   const pubDate = getTagContent(itemXml, "pubDate");
   const created = parseDate(pubDate);
@@ -67,6 +88,7 @@ function parseItem(itemXml: string): RssItem {
     itunes_duration: getTagContent(itemXml, "itunes:duration"),
     itunes_episode_type: getTagContent(itemXml, "itunes:episodeType"),
     chaptersUrl: parsePodcastChaptersUrl(itemXml),
+    transcriptUrl: parsePodcastTranscriptUrl(itemXml),
   };
 }
 
