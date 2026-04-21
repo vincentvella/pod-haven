@@ -1,6 +1,22 @@
 import TrackPlayer, { Event } from "react-native-track-player";
 import { markEpisodeAsListened, saveEpisodeProgress } from "./progressHandlers";
 import { File, Paths } from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
+import type { AppSettings } from "@/hooks/useSettings";
+
+const SETTINGS_PATH = FileSystem.documentDirectory + "settings.json";
+const SETTINGS_DEFAULTS = { playbackSpeed: 1, autoAdvance: true };
+
+async function readSettings(): Promise<Pick<AppSettings, "playbackSpeed" | "autoAdvance">> {
+  try {
+    const info = await FileSystem.getInfoAsync(SETTINGS_PATH);
+    if (info.exists) {
+      const raw = await FileSystem.readAsStringAsync(SETTINGS_PATH);
+      return { ...SETTINGS_DEFAULTS, ...(JSON.parse(raw) as Partial<AppSettings>) };
+    }
+  } catch {}
+  return SETTINGS_DEFAULTS;
+}
 
 const PROGRESS_SAVE_INTERVAL_MS = 1_000;
 let lastProgressSaveTime = 0;
@@ -51,13 +67,17 @@ module.exports = async function () {
   TrackPlayer.addEventListener(
     Event.PlaybackActiveTrackChanged,
     async ({ lastTrack, lastPosition }) => {
-      if (!lastTrack) {
-        return;
-      }
-      if (Math.ceil(lastPosition) >= (lastTrack.duration ?? 0)) {
+      const { playbackSpeed, autoAdvance } = await readSettings();
+      await TrackPlayer.setRate(playbackSpeed);
+
+      if (!lastTrack) return;
+
+      const finished = Math.ceil(lastPosition) >= (lastTrack.duration ?? 0);
+      if (finished) {
         if (lastTrack.id) await markEpisodeAsListened(lastTrack.id);
         const file = new File(Paths.document, `${lastTrack.headers?.id}.${lastTrack.headers?.ext}`);
         if (file.exists) file.delete();
+        if (!autoAdvance) await TrackPlayer.pause();
       } else {
         if (lastTrack.id && lastPosition !== 0) {
           await saveEpisodeProgress(lastTrack.id, lastPosition);

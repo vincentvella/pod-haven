@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, blob } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, blob, index } from "drizzle-orm/sqlite-core";
 
 export const podcasts = sqliteTable("podcasts", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -60,4 +60,8 @@ export const episodes = sqliteTable("episodes", {
   listened: integer("listened", { mode: "boolean" }).default(false),
   dismissed: integer("dismissed", { mode: "boolean" }).default(false),
   progress: integer("progress").default(0),
-});
+}, (t) => [
+  index("idx_episodes_podcastId").on(t.podcastId),
+  index("idx_episodes_listened_dismissed").on(t.listened, t.dismissed),
+  index("idx_episodes_podcastId_created").on(t.podcastId, t.created),
+]);

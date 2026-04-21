@@ -14,11 +14,14 @@ import { stripHtml } from "@/utils/html";
 import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import { eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { Link, useGlobalSearchParams, useNavigation } from "expo-router";
+import { useGlobalSearchParams, useNavigation, router } from "expo-router";
 import { memo, useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Image, View } from "react-native";
+import { ActivityIndicator, Alert, Image, View } from "react-native";
+import { useActionSheet } from "@/context/ActionSheetContext";
 import TrackPlayer from "react-native-track-player";
 import { getId } from "@/utils/getId";
+import { dismissEpisodesOlderThan, removePodcast } from "@/api/podcasts";
+import { useSettings } from "@/hooks/useSettings";
 
 type Episode = typeof episodesTable.$inferSelect;
 
@@ -26,9 +29,21 @@ type EpisodeItemProps = {
   item: Episode;
   onPress: (id: number) => void;
   onAddToQueue: (id: number) => void;
+  onCaughtUp: (id: number) => void;
+  onAddToQueueInfo: () => void;
+  onPlayInfo: () => void;
+  onLongPressCard: () => void;
 };
 
-const EpisodeItem = memo(function EpisodeItem({ item, onPress, onAddToQueue }: EpisodeItemProps) {
+const EpisodeItem = memo(function EpisodeItem({
+  item,
+  onPress,
+  onAddToQueue,
+  onCaughtUp,
+  onAddToQueueInfo,
+  onPlayInfo,
+  onLongPressCard,
+}: EpisodeItemProps) {
   const description = stripHtml(item.description ?? "<div></div>");
   const dateStr = new Date(item.created ?? 0).toLocaleDateString();
   const duration = item.itunes_duration ?? "";
@@ -36,29 +51,42 @@ const EpisodeItem = memo(function EpisodeItem({ item, onPress, onAddToQueue }: E
   return (
     <Pressable
       onPress={() => onPress(item.id)}
+      onLongPress={onLongPressCard}
       className="bg-slate-800 rounded-2xl overflow-hidden"
     >
       <View className="p-4">
         <Text type="title" numberOfLines={2}>
           {item.title}
         </Text>
-        <Text type="subtitle" className="mt-1" numberOfLines={1}>
-          {dateStr}{duration ? ` · ${duration}` : ""}
-        </Text>
         {!!description && (
           <Text type="body" className="mt-2" numberOfLines={2}>
             {description}
           </Text>
         )}
-        <View className="flex-row items-center mt-3 gap-1">
-          <Pressable onPress={() => onAddToQueue(item.id)} hitSlop={8}>
-            <TabBarIcon name="add-circle-outline" color="#9ca3af" size={26} />
-          </Pressable>
-          <DownloadButton uri={item.enclosures?.[0]?.url ?? ""} id={item.id} />
+        <View className="flex-row items-center mt-3">
+          <Text type="subtitle">
+            {dateStr}{duration ? ` · ${duration}` : ""}
+          </Text>
           <View className="flex-1" />
-          <Pressable onPress={() => onPress(item.id)} hitSlop={8}>
-            <TabBarIcon name="play-circle-sharp" color="#22c55e" size={32} />
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <DownloadButton uri={item.enclosures?.[0]?.url ?? ""} id={item.id} />
+            <Pressable
+              onPress={() => onAddToQueue(item.id)}
+              onLongPress={onAddToQueueInfo}
+              hitSlop={10}
+              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
+            >
+              <TabBarIcon name="add" color="#9ca3af" size={14} />
+            </Pressable>
+            <Pressable
+              onPress={() => onPress(item.id)}
+              onLongPress={onPlayInfo}
+              hitSlop={10}
+              className="w-8 h-8 rounded-full bg-green-500 items-center justify-center"
+            >
+              <TabBarIcon name="play" color="black" size={14} />
+            </Pressable>
+          </View>
         </View>
       </View>
       {!!item.progress && (
@@ -76,13 +104,38 @@ const keyExtractor = (item: Episode) => item.episodeId ?? String(item.id);
 export default function Podcast() {
   const navigation = useNavigation();
   const { id } = useGlobalSearchParams();
-  const [episodeLimit, setEpisodeLimit] = useState(50);
-  const { data: episodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
+  const { show } = useActionSheet();
+  const { settings } = useSettings();
+  const [episodeLimit, setEpisodeLimit] = useState(settings.episodesPerPodcast);
+  const [showAll, setShowAll] = useState(false);
+  const [catchingUp, setCatchingUp] = useState(false);
+  const { data: allEpisodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
+  const episodes = showAll
+    ? allEpisodes
+    : allEpisodes.filter((e) => !e.listened && !e.dismissed);
   const episodesLoading = updatedAt === undefined;
   const { data: podcastData } = useLiveQuery(
     db.select().from(podcasts).where(eq(podcasts.id, getId(id))),
   );
   const podcast = podcastData[0];
+
+  const onRemove = useCallback(() => {
+    Alert.alert(
+      "Remove Podcast",
+      "This will delete the podcast and all its episodes. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove Podcast",
+          style: "destructive",
+          onPress: async () => {
+            await removePodcast(getId(id));
+            router.replace("/(tabs)/home");
+          },
+        },
+      ],
+    );
+  }, [id]);
 
   useEffect(() => {
     if (podcast) {
@@ -90,14 +143,13 @@ export default function Podcast() {
         title: podcast.collectionName,
         headerTitleStyle: { fontSize: 14, color: "#fff" },
         headerRight: () => (
-          <Link href={`/podcast/${getId(id)}/settings`}>
-            <TabBarIcon name="ellipsis-horizontal" color="#9ca3af" size={22} />
-          </Link>
+          <Pressable onPress={onRemove} hitSlop={12}>
+            <TabBarIcon name="trash-outline" color="#9ca3af" size={20} />
+          </Pressable>
         ),
-        headerLeft: () => null,
       });
     }
-  }, [podcast]);
+  }, [podcast, onRemove]);
 
   const getTrackForEpisode = useCallback(
     async (episodeId: number) => {
@@ -137,17 +189,63 @@ export default function Podcast() {
     [getTrackForEpisode],
   );
 
+  const onCaughtUp = useCallback(
+    async (episodeId: number) => {
+      const episode = episodes.find((e) => e.id === episodeId);
+      if (!episode) return;
+      setCatchingUp(true);
+      try {
+        await dismissEpisodesOlderThan(getId(id), episode.created ?? 0);
+      } finally {
+        setCatchingUp(false);
+      }
+    },
+    [episodes, id],
+  );
+
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Episode>) => (
-      <EpisodeItem item={item} onPress={onPressItem} onAddToQueue={onAddToQueue} />
+      <EpisodeItem
+        item={item}
+        onPress={onPressItem}
+        onAddToQueue={onAddToQueue}
+        onCaughtUp={onCaughtUp}
+        onAddToQueueInfo={() =>
+          show({ title: "Add to Queue", message: "Appends this episode to the end of your queue." })
+        }
+        onPlayInfo={() =>
+          show({ title: "Play", message: "Starts playing this episode immediately." })
+        }
+        onLongPressCard={() =>
+          show({
+            title: "Mark as caught up",
+            message: `Dismiss all episodes older than "${item.title}"?`,
+            actions: [
+              { label: "Mark as caught up", onPress: () => onCaughtUp(item.id) },
+              { label: "Cancel", cancel: true },
+            ],
+          })
+        }
+      />
     ),
-    [onPressItem, onAddToQueue],
+    [onPressItem, onAddToQueue, onCaughtUp, show],
   );
 
   if (!podcast) return null;
 
   return (
     <View className="flex-1 bg-slate-950">
+      {catchingUp && (
+        <View
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 10 }}
+          className="items-center justify-center bg-black/40"
+        >
+          <View className="bg-slate-800 rounded-2xl px-6 py-4 gap-3 items-center">
+            <ActivityIndicator color="white" />
+            <Text type="subtitle">Marking as caught up…</Text>
+          </View>
+        </View>
+      )}
       <FlashList
         keyExtractor={keyExtractor}
         data={episodes}
@@ -168,6 +266,19 @@ export default function Podcast() {
                 {podcast.artistName}
               </Text>
             </View>
+            <Pressable
+              onPress={() => setShowAll((v) => !v)}
+              className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
+            >
+              <TabBarIcon
+                name={showAll ? "eye-off-outline" : "eye-outline"}
+                color="#9ca3af"
+                size={16}
+              />
+              <Text type="subtitle">
+                {showAll ? "Hide listened" : "Show all episodes"}
+              </Text>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={() =>
@@ -179,18 +290,11 @@ export default function Podcast() {
             </View>
           )
         }
-        ListFooterComponent={() =>
-          episodes.length === episodeLimit ? (
-            <Pressable
-              className="items-center py-6"
-              onPress={() => setEpisodeLimit((l) => l + 50)}
-            >
-              <Text className="text-green-500">Load more</Text>
-            </Pressable>
-          ) : (
-            <View className="h-32" />
-          )
-        }
+        onEndReached={() => {
+          if (episodes.length === episodeLimit) setEpisodeLimit((l) => l + 50);
+        }}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={() => <View className="h-32" />}
       />
     </View>
   );

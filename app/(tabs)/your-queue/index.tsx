@@ -14,10 +14,12 @@ import { Image } from "@/components/Image";
 import { stripHtml } from "@/utils/html";
 import ProgressBar from "@/components/ProgressBar";
 import DownloadButton from "@/components/DownloadButton";
-import { RefreshButton } from "@/components/RefreshButton";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { dismissEpisode, markEpisodeAsListened } from "@/services/audio/progressHandlers";
 import { useRefresh } from "@/hooks/useRefresh";
+import { useActionSheet } from "@/context/ActionSheetContext";
+import { useVideoContext } from "./_layout";
+import { isVideoEnclosure } from "@/services/audio/VideoPlayer";
 
 type EpisodeWithPodcast = ReturnType<
   typeof useReverseChronologicalUnwatchedEpisodesWithPodcastInfo
@@ -28,6 +30,8 @@ type QueueItemProps = {
   onPress: () => void;
   onMarkListened: () => void;
   onDismiss: () => void;
+  onDismissInfo: () => void;
+  onMarkListenedInfo: () => void;
 };
 
 const QueueEpisodeItem = memo(function QueueEpisodeItem({
@@ -35,6 +39,8 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({
   onPress,
   onMarkListened,
   onDismiss,
+  onDismissInfo,
+  onMarkListenedInfo,
 }: QueueItemProps) {
   const description = stripHtml(item.episodes.description ?? "<div></div>");
   return (
@@ -62,21 +68,33 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({
           </Text>
         )}
 
-        <View className="flex-row items-center mt-3 gap-1">
+        <View className="flex-row items-center mt-3">
           <Text type="subtitle">
             {new Date(item.episodes.created ?? 0).toLocaleDateString()}
           </Text>
           <View className="flex-1" />
-          <DownloadButton
-            id={item.episodes.id}
-            uri={item.episodes.enclosures?.[0]?.url ?? ""}
-          />
-          <Pressable onPress={onDismiss} hitSlop={10}>
-            <TabBarIcon name="close-circle-outline" color="#6b7280" size={26} />
-          </Pressable>
-          <Pressable onPress={onMarkListened} hitSlop={10}>
-            <TabBarIcon name="checkmark-circle-outline" color="#22c55e" size={26} />
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <DownloadButton
+              id={item.episodes.id}
+              uri={item.episodes.enclosures?.[0]?.url ?? ""}
+            />
+            <Pressable
+              onPress={onDismiss}
+              onLongPress={onDismissInfo}
+              hitSlop={10}
+              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
+            >
+              <TabBarIcon name="close" color="#9ca3af" size={14} />
+            </Pressable>
+            <Pressable
+              onPress={onMarkListened}
+              onLongPress={onMarkListenedInfo}
+              hitSlop={10}
+              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
+            >
+              <TabBarIcon name="checkmark" color="#22c55e" size={14} />
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -94,14 +112,31 @@ const Separator = () => <View className="h-3" />;
 
 export default function QueueScreen() {
   const [episodeLimit, setEpisodeLimit] = useState(25);
-  const { data: episodes, updatedAt } =
+  const { data: episodes } =
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit);
-  const loading = updatedAt === undefined;
+  const loading = episodes.length === 0;
   const { top } = useSafeAreaInsets();
   const { refresh, status } = useRefresh();
+  const { show } = useActionSheet();
+  const { playVideo } = useVideoContext();
 
   const onPressItem = useCallback(
     async (index: number) => {
+      const item = episodes[index];
+      const enclosure = item.episodes.enclosures?.[0];
+
+      if (enclosure && isVideoEnclosure(enclosure.type)) {
+        playVideo({
+          uri: enclosure.url,
+          episodeId: item.episodes.episodeId ?? "",
+          dbId: String(item.episodes.id),
+          title: item.episodes.title ?? "",
+          artist: item.podcasts?.collectionName ?? "",
+          savedProgress: item.episodes.progress ?? undefined,
+        });
+        return;
+      }
+
       const episodesSlice = episodes.slice(index);
       const tracks = convertItemsToTracks(episodesSlice);
       await TrackPlayer.reset();
@@ -112,7 +147,7 @@ export default function QueueScreen() {
       }
       await TrackPlayer.play();
     },
-    [episodes],
+    [episodes, playVideo],
   );
 
   const renderItem = useCallback(
@@ -122,9 +157,21 @@ export default function QueueScreen() {
         onPress={() => onPressItem(index)}
         onMarkListened={() => markEpisodeAsListened(item.episodes.episodeId ?? "")}
         onDismiss={() => dismissEpisode(item.episodes.id)}
+        onDismissInfo={() =>
+          show({
+            title: "Dismiss",
+            message: "Removes this episode from your queue without marking it as listened.",
+          })
+        }
+        onMarkListenedInfo={() =>
+          show({
+            title: "Mark as Listened",
+            message: "Removes this episode from your queue and marks it as complete.",
+          })
+        }
       />
     ),
-    [onPressItem],
+    [onPressItem, show],
   );
 
   return (
@@ -142,9 +189,8 @@ export default function QueueScreen() {
           />
         }
         ListHeaderComponent={
-          <View className="pt-4 pb-2 gap-2">
+          <View className="pt-4 pb-2">
             <Text type="heading">Your Queue</Text>
-            <RefreshButton />
           </View>
         }
         ItemSeparatorComponent={Separator}
@@ -157,24 +203,17 @@ export default function QueueScreen() {
                 Your queue is empty
               </Text>
               <Text type="subtitle" className="text-center">
-                Episodes you haven't listened to will appear here. Tap Refresh
-                to check for new episodes.
+                Episodes you haven't listened to will appear here. Pull down to
+                refresh.
               </Text>
             </View>
           )
         }
-        ListFooterComponent={() =>
-          episodes.length === episodeLimit ? (
-            <Pressable
-              className="items-center py-6"
-              onPress={() => setEpisodeLimit((l) => l + 25)}
-            >
-              <Text className="text-green-500">Load more</Text>
-            </Pressable>
-          ) : (
-            <View className="h-32" />
-          )
-        }
+        onEndReached={() => {
+          if (episodes.length === episodeLimit) setEpisodeLimit((l) => l + 25);
+        }}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={() => <View className="h-32" />}
       />
     </View>
   );

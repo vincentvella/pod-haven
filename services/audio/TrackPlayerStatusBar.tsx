@@ -15,9 +15,11 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
+import { spring } from "@/constants/springs";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { useSettings, SPEED_STEPS } from "@/hooks/useSettings";
 
-const PANEL_HEIGHT = 176;
+const PANEL_HEIGHT = 192;
 const HIDDEN = -(PANEL_HEIGHT + 20);
 
 function formatTime(seconds: number) {
@@ -36,14 +38,12 @@ function ratio(n: number, d: number) {
 function AudioSeeker() {
   const progress = useProgress(500);
   const { width } = useWindowDimensions();
+  const scrubberWidth = width - 32;
 
   return (
-    <View className="flex-row items-center px-4">
-      <Text type="subtitle" className="w-12 text-center text-xs">
-        {formatTime(Math.floor(Math.min(progress.position, progress.duration)))}
-      </Text>
+    <View className="px-4 gap-1">
       <Scrubber
-        width={width - 112 - 32}
+        width={scrubberWidth}
         progress={ratio(progress.position, progress.duration)}
         buffer={ratio(progress.buffered, progress.duration)}
         onScrubEnd={async (value) => {
@@ -53,9 +53,14 @@ function AudioSeeker() {
           if (track?.id) await saveEpisodeProgress(track.id, newPosition);
         }}
       />
-      <Text type="subtitle" className="w-12 text-center text-xs">
-        {formatTime(Math.floor(progress.duration))}
-      </Text>
+      <View className="flex-row justify-between">
+        <Text type="subtitle" className="text-xs">
+          {formatTime(Math.floor(Math.min(progress.position, progress.duration)))}
+        </Text>
+        <Text type="subtitle" className="text-xs">
+          {formatTime(Math.floor(progress.duration))}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -65,13 +70,25 @@ export default function TrackPlayerStatusBar() {
   const currentTrack = useActiveTrack();
   const bottomPos = useSharedValue(HIDDEN);
   const tabBarOffset = 8;
+  const { settings, update } = useSettings();
 
   useEffect(() => {
     bottomPos.value = withSpring(currentTrack ? tabBarOffset : HIDDEN, {
-      damping: 40,
-      stiffness: 250,
+      ...spring.enter,
     });
   }, [currentTrack, tabBarOffset]);
+
+  useEffect(() => {
+    if (currentTrack) {
+      TrackPlayer.setRate(settings.playbackSpeed);
+    }
+  }, [currentTrack, settings.playbackSpeed]);
+
+  const cycleSpeed = () => {
+    const idx = SPEED_STEPS.indexOf(settings.playbackSpeed);
+    const next = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
+    update({ playbackSpeed: next });
+  };
 
   const pan = Gesture.Pan()
     .onUpdate((e) => {
@@ -79,10 +96,10 @@ export default function TrackPlayerStatusBar() {
     })
     .onEnd((e) => {
       if (e.translationY > PANEL_HEIGHT * 0.4) {
-        bottomPos.value = withSpring(HIDDEN, { damping: 30, stiffness: 200 });
+        bottomPos.value = withSpring(HIDDEN, spring.exit);
         TrackPlayer.reset();
       } else {
-        bottomPos.value = withSpring(tabBarOffset, { damping: 30, stiffness: 200 });
+        bottomPos.value = withSpring(tabBarOffset, spring.exit);
       }
     })
     .runOnJS(true);
@@ -90,6 +107,8 @@ export default function TrackPlayerStatusBar() {
   const animatedStyle = useAnimatedStyle(() => ({
     bottom: bottomPos.value,
   }));
+
+  const skip = settings.skipInterval;
 
   return (
     <GestureDetector gesture={pan}>
@@ -101,9 +120,9 @@ export default function TrackPlayerStatusBar() {
             right: 8,
             height: PANEL_HEIGHT,
             borderRadius: 20,
-            backgroundColor: "#1e293b", // slate-800
+            backgroundColor: "#1e293b",
             borderWidth: 1,
-            borderColor: "#334155",    // slate-700
+            borderColor: "#334155",
             overflow: "hidden",
           },
           animatedStyle,
@@ -126,9 +145,13 @@ export default function TrackPlayerStatusBar() {
         <AudioSeeker />
 
         <View className="flex-row justify-center items-center gap-8 mt-1">
-          <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(-15)}>
-            <TabBarIcon name="play-back-circle" color="#9ca3af" size={40} />
+          <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(-skip)}>
+            <View className="items-center gap-0.5">
+              <TabBarIcon name="play-back-circle" color="#9ca3af" size={40} />
+              <Text type="subtitle" className="text-xs">{skip}s</Text>
+            </View>
           </Pressable>
+
           <Pressable
             activeScale={0.85}
             onPress={async () =>
@@ -141,10 +164,26 @@ export default function TrackPlayerStatusBar() {
               size={56}
             />
           </Pressable>
-          <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(15)}>
-            <TabBarIcon name="play-forward-circle" color="#9ca3af" size={40} />
+
+          <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(skip)}>
+            <View className="items-center gap-0.5">
+              <TabBarIcon name="play-forward-circle" color="#9ca3af" size={40} />
+              <Text type="subtitle" className="text-xs">{skip}s</Text>
+            </View>
           </Pressable>
         </View>
+
+        {/* Speed badge */}
+        <Pressable
+          onPress={cycleSpeed}
+          hitSlop={8}
+          style={{ position: "absolute", bottom: 12, right: 16 }}
+          className="bg-slate-700 rounded-lg px-2 py-1"
+        >
+          <Text className="text-white text-xs font-semibold">
+            {settings.playbackSpeed === 1 ? "1x" : `${settings.playbackSpeed}x`}
+          </Text>
+        </Pressable>
       </Animated.View>
     </GestureDetector>
   );

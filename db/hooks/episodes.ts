@@ -1,20 +1,111 @@
 import { episodes, podcasts } from "../schema";
 import { db } from "../db";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { addDatabaseChangeListener } from "expo-sqlite";
+import { useEffect, useRef, useState } from "react";
+
+type QueueRow = {
+  episodes: {
+    id: number;
+    episodeId: string | null;
+    title: string | null;
+    description: string | null;
+    created: number | null;
+    progress: number | null;
+    itunes_duration: string | null;
+    enclosures: { length: string; type: string; url: string }[] | null;
+  };
+  podcasts: {
+    artworkUrl600: string | null;
+    artistName: string | null;
+    collectionName: string | null;
+  } | null;
+};
+
+const queueQuery = (limit: number) =>
+  db
+    .select({
+      episodes: {
+        id: episodes.id,
+        episodeId: episodes.episodeId,
+        title: episodes.title,
+        description: episodes.description,
+        created: episodes.created,
+        progress: episodes.progress,
+        itunes_duration: episodes.itunes_duration,
+        enclosures: episodes.enclosures,
+      },
+      podcasts: {
+        artworkUrl600: podcasts.artworkUrl600,
+        artistName: podcasts.artistName,
+        collectionName: podcasts.collectionName,
+      },
+    })
+    .from(episodes)
+    .orderBy(desc(episodes.created))
+    .leftJoin(podcasts, eq(episodes.podcastId, podcasts.id))
+    .where(and(eq(episodes.listened, false), eq(episodes.dismissed, false)))
+    .limit(limit);
 
 export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
   limit = 25,
 ) {
-  return useLiveQuery(
-    db
-      .select()
-      .from(episodes)
-      .orderBy(asc(episodes.created))
-      .leftJoin(podcasts, eq(episodes.podcastId, podcasts.id))
-      .where(and(eq(episodes.listened, false), eq(episodes.dismissed, false)))
-      .limit(limit),
-  );
+  const [data, setData] = useState<QueueRow[]>([]);
+  const [error, setError] = useState<Error | undefined>();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    queueQuery(limit)
+      .then(setData)
+      .catch(setError);
+
+    const listener = addDatabaseChangeListener(({ tableName }) => {
+      if (tableName !== "episodes" && tableName !== "podcasts") return;
+      setIsRefreshing(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        queueQuery(limit)
+          .then((result) => {
+            setData(result);
+            setIsRefreshing(false);
+          })
+          .catch((err) => {
+            setError(err);
+            setIsRefreshing(false);
+          });
+      }, 100);
+    });
+
+    return () => {
+      listener.remove();
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [limit]);
+
+  return { data, error, isRefreshing };
+}
+
+export function useIsEpisodesUpdating() {
+  const [isUpdating, setIsUpdating] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const listener = addDatabaseChangeListener(({ tableName }) => {
+      if (tableName !== "episodes") return;
+      setIsUpdating(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setIsUpdating(false), 150);
+    });
+
+    return () => {
+      listener.remove();
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  return isUpdating;
 }
 
 export function useEpisodes(podcastId: number, limit = 50) {

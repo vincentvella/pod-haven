@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { db, expoDb } from "@/db/db";
 import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
+import { ActionSheetProvider } from "@/context/ActionSheetContext";
 
 import "react-native-reanimated";
 import "../global.css";
@@ -68,6 +69,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView>
       <SafeAreaProvider>
+      <ActionSheetProvider>
         {__DEV__ && <DrizzleStudio />}
         <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
           <Stack initialRouteName="(tabs)">
@@ -76,7 +78,7 @@ export default function RootLayout() {
               name="podcast/[id]/index"
               options={{
                 title: "",
-                headerBackVisible: false,
+
                 headerTintColor: "#fff",
               }}
             />
@@ -87,6 +89,7 @@ export default function RootLayout() {
             <Stack.Screen name="+not-found" />
           </Stack>
         </ThemeProvider>
+      </ActionSheetProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -57,7 +57,7 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: savedPodcasts } = usePodcasts();
-  const { refresh } = useRefresh();
+  const { refresh, status: refreshStatus } = useRefresh();
   const { podcasts: topPodcasts, loading: topLoading } = useTopPodcasts();
   const { searches: recentSearches, addSearch, removeSearch } = useRecentSearches();
 
@@ -95,13 +95,21 @@ export default function SearchScreen() {
 
   const addPodcastToLibrary = useCallback(async (podcast: Podcast) => {
     setSettingPodcast(podcast);
-    const inserted = await addPodcast(podcast);
-    setSettingPodcast(undefined);
-    if (inserted) refresh([inserted]);
+    try {
+      const inserted = await addPodcast(podcast);
+      if (inserted) await refresh([inserted]);
+    } finally {
+      setSettingPodcast(undefined);
+    }
   }, [refresh]);
 
   const removePodcastFromLibrary = useCallback(async (podcast: Podcast) => {
-    await removePodcastByFeedUrl(podcast.feedUrl ?? "");
+    setSettingPodcast(podcast);
+    try {
+      await removePodcastByFeedUrl(podcast.feedUrl ?? "");
+    } finally {
+      setSettingPodcast(undefined);
+    }
   }, []);
 
   const { top } = useSafeAreaInsets();
@@ -173,6 +181,19 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
+      {refreshStatus !== "idle" && (
+        <View
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 10 }}
+          className="items-center justify-center bg-black/40"
+        >
+          <View className="bg-slate-800 rounded-2xl px-6 py-4 gap-3 items-center">
+            <ActivityIndicator color="white" />
+            <Text type="subtitle">
+              {refreshStatus === "saving" ? "Saving episodes…" : "Fetching episodes…"}
+            </Text>
+          </View>
+        </View>
+      )}
       {/* Search bar */}
       <View className="px-4 pt-4 pb-3 gap-3">
         <Text type="heading">Search</Text>

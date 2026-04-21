@@ -9,6 +9,7 @@ import { Pressable } from "./Pressable";
 import { TabBarIcon } from "./navigation/TabBarIcon";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
+import { useActionSheet } from "@/context/ActionSheetContext";
 import { getFileExtension } from "@/services/fs/getFileExtension";
 
 export type DownloadButtonProps = {
@@ -17,6 +18,7 @@ export type DownloadButtonProps = {
 };
 
 export default function DownloadButton({ uri, id }: DownloadButtonProps) {
+  const { show } = useActionSheet();
   const [isAttemptingToDownload, setIsAttemptingToDownload] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -43,29 +45,44 @@ export default function DownloadButton({ uri, id }: DownloadButtonProps) {
     await downloadResumable.downloadAsync();
   };
 
+  const deleteEpisode = () => {
+    file.current.delete();
+    setDownloaded(false);
+    setProgress(0);
+    setIsAttemptingToDownload(false);
+  };
+
   useEffect(() => {
     if (file.current.exists) setDownloaded(true);
   }, []);
 
   const isDownloading = isAttemptingToDownload && progress !== 0 && progress !== 100;
-  const isDisabled = downloaded || isDownloading;
+  const isDisabled = isDownloading;
 
   return (
     <Pressable
       disabled={isDisabled}
-      onPress={downloadEpisode}
+      onPress={downloaded ? deleteEpisode : downloadEpisode}
+      onLongPress={() =>
+        show({
+          title: downloaded ? "Remove Download" : "Download Episode",
+          message: downloaded
+            ? "Tap to delete the local file and free up storage."
+            : "Tap to save this episode to your device for offline listening.",
+        })
+      }
       hitSlop={8}
-      style={{ opacity: isDisabled && !downloaded ? 0.5 : 1 }}
+      style={{ opacity: isDisabled ? 0.5 : 1 }}
     >
-      <View className="w-10 h-10 items-center justify-center">
+      <View className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center">
         {isDownloading && (
           <View className="absolute">
             <CircularProgress
               value={progress}
-              radius={18}
+              radius={16}
               showProgressValue={false}
-              activeStrokeWidth={3}
-              inActiveStrokeWidth={3}
+              activeStrokeWidth={2}
+              inActiveStrokeWidth={2}
               duration={1}
               activeStrokeColor="#22c55e"
               inActiveStrokeColor="#334155"
@@ -73,9 +90,9 @@ export default function DownloadButton({ uri, id }: DownloadButtonProps) {
           </View>
         )}
         <TabBarIcon
-          name={downloaded ? "checkmark-circle" : "arrow-down-circle-outline"}
+          name={downloaded ? "save" : "arrow-down"}
           color={downloaded ? "#22c55e" : "#9ca3af"}
-          size={22}
+          size={14}
         />
       </View>
     </Pressable>
