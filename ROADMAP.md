@@ -1,0 +1,52 @@
+# Roadmap
+
+## Completed ✅
+
+### UI Polish
+1. ~~Strip padding from Text variants~~ — removed `py-4`/`px-4` from type defs; added `heading` variant
+2. ~~Standardise type scale~~ — `heading` = 2xl bold, `title` = base semibold, `subtitle` = sm gray-400, `body` = sm gray-300
+3. ~~Extract PodcastCard~~ — `components/PodcastCard.tsx` used by home + search; supports optional save button
+4. ~~Polish DownloadButton~~ — icon centered over progress ring; green checkmark when done
+5. ~~Polish RefreshButton~~ — fixed broken Tailwind classes; single status line
+6. ~~Home screen~~ — uses PodcastCard; consistent padding; `h-3` separators
+7. ~~Search screen~~ — inline search bar; genre/recent chips; "← Discover" back link
+8. ~~Queue screen~~ — `p-4` cards with `rounded-2xl`; date metadata row
+9. ~~Podcast detail~~ — centered artwork header; episode cards match queue style
+10. ~~Player bar~~ — `slate-800` bg + `slate-700` border; drag handle; consistent control icons
+
+### Features
+11. ~~Offline support~~ — download episodes; playback from local file
+12. ~~Pull-to-refresh~~ — queue and home screens
+13. ~~Mark as listened / dismiss~~ — per-episode buttons on queue cards
+14. ~~Mark as caught up~~ — long-press episode card on podcast page to dismiss all older
+15. ~~Show/hide listened episodes~~ — toggle on podcast detail
+16. ~~Custom action sheet~~ — `@gorhom/bottom-sheet` replacing `Alert.alert` modals
+17. ~~Search discovery~~ — genre chips, recent searches, top podcasts list
+18. ~~Bulk dismiss performance~~ — debounced `addDatabaseChangeListener` replacing `useLiveQuery`
+19. ~~Loading states~~ — add/remove podcast, bulk dismiss, remove podcast
+20. ~~Settings page~~ — playback speed, skip interval, auto-advance, episodes per podcast; listening stats card; OPML import/export
+21. ~~Speed control in player~~ — tap badge to cycle speeds; applied via `TrackPlayer.setRate`
+22. ~~Video episode support~~ — `expo-video` scaffold; detects `video/*` enclosures
+23. ~~Infinite scroll~~ — queue and podcast detail auto-load more at bottom
+24. ~~Sleep timer~~ — tap moon icon to set 15/30/45/60 min; long-press to cycle; pauses on expiry
+25. ~~OPML import/export~~ — migrate from/to Overcast, Pocket Casts, etc.
+26. ~~Per-podcast speed memory~~ — remember speed per podcast, auto-apply on load
+27. ~~Up Next queue sheet~~ — swipe up on player bar; see full queue, remove tracks
+28. ~~Lock screen / Control Center polish~~ — artwork, skip forward/back in Now Playing widget
+29. ~~New episode notifications~~ — local notification when subscribed podcast drops a new episode
+30. ~~Chapter support~~ — parse `podcast:chapters` JSON; jump between chapters in player
+31. ~~Listening stats~~ — hours this week/all time, episodes completed, most-listened podcast
+32. ~~CarPlay~~ — iOS `UIApplicationSceneManifest` + RNTP capabilities; manual Xcode entitlement required
+33. ~~Episode show notes~~ — scrollable notes/links panel accessible from the player
+34. ~~Bookmarks~~ — save a timestamp mid-episode; labeled; tap to seek back
+35. ~~Search within podcast~~ — filter episode titles on the podcast detail page
+
+---
+
+## Backlog
+
+### Native extensions (deferred)
+- [ ] **Trim silence** — dynamically skip silent gaps during playback (requires native audio processing)
+- [ ] **Volume normalization** — level out loud/quiet episodes automatically (requires native audio processing)
+- [ ] **Android Auto** — native `MediaBrowserServiceCompat` service required
+- [ ] **Home screen / lock screen widget** — Now Playing widget (requires native extension)
