@@ -23,6 +23,7 @@ import TrackPlayer from "react-native-track-player";
 import { getId } from "@/utils/getId";
 import { dismissEpisodesOlderThan, removePodcast } from "@/api/podcasts";
 import { useSettings } from "@/hooks/useSettings";
+import { usePodcastNotifications } from "@/hooks/usePodcastNotifications";
 
 type Episode = typeof episodesTable.$inferSelect;
 
@@ -118,6 +119,8 @@ export default function Podcast() {
   const { settings } = useSettings();
   const [episodeLimit, setEpisodeLimit] = useState(settings.episodesPerPodcast);
   const [showAll, setShowAll] = useState(false);
+  const feedUrl = podcast?.feedUrl ?? "";
+  const { enabled: notificationsEnabled, toggle: toggleNotifications } = usePodcastNotifications(feedUrl);
   const [catchingUp, setCatchingUp] = useState(false);
   const [search, setSearch] = useState("");
   const { data: allEpisodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
@@ -290,19 +293,36 @@ export default function Podcast() {
                 {podcast.artistName}
               </Text>
             </View>
-            <Pressable
-              onPress={() => setShowAll((v) => !v)}
-              className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
-            >
-              <TabBarIcon
-                name={showAll ? "eye-off-outline" : "eye-outline"}
-                color="#9ca3af"
-                size={16}
-              />
-              <Text type="subtitle">
-                {showAll ? "Hide listened" : "Show all episodes"}
-              </Text>
-            </Pressable>
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                onPress={() => setShowAll((v) => !v)}
+                className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
+              >
+                <TabBarIcon
+                  name={showAll ? "eye-off-outline" : "eye-outline"}
+                  color="#9ca3af"
+                  size={16}
+                />
+                <Text type="subtitle">
+                  {showAll ? "Hide listened" : "Show all"}
+                </Text>
+              </Pressable>
+              {!!feedUrl && (
+                <Pressable
+                  onPress={toggleNotifications}
+                  className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
+                >
+                  <TabBarIcon
+                    name={notificationsEnabled ? "notifications" : "notifications-off-outline"}
+                    color={notificationsEnabled ? "#a5b4fc" : "#9ca3af"}
+                    size={16}
+                  />
+                  <Text type="subtitle" className={notificationsEnabled ? "text-indigo-300" : ""}>
+                    Notify
+                  </Text>
+                </Pressable>
+              )}
+            </View>
             <View className="flex-row items-center bg-slate-800 rounded-2xl px-3 h-10 gap-2 w-full">
               <TabBarIcon name="search" color="#6b7280" size={16} />
               <TextInput

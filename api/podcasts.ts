@@ -96,6 +96,7 @@ export async function fetchNewPodcasts(
         podcast.collectionName ?? podcast.trackName ?? "Podcast",
         rows.length,
         podcast.artworkUrl600,
+        podcast.feedUrl,
       ).catch(() => {});
     }
   }

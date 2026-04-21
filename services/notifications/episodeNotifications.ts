@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { isPodcastNotificationsEnabled } from "@/hooks/usePodcastNotifications";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -19,7 +20,9 @@ export async function notifyNewEpisodes(
   podcastName: string,
   count: number,
   artworkUrl?: string | null,
+  feedUrl?: string | null,
 ) {
+  if (feedUrl && !(await isPodcastNotificationsEnabled(feedUrl))) return;
   await Notifications.scheduleNotificationAsync({
     content: {
       title: podcastName,
