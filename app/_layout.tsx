@@ -17,6 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { db, expoDb } from "@/db/db";
 import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
 import { ActionSheetProvider } from "@/context/ActionSheetContext";
+import { requestNotificationPermission } from "@/services/notifications/episodeNotifications";
 
 import "react-native-reanimated";
 import "../global.css";
@@ -59,6 +60,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded && success && initializedTrackPlayer) {
       SplashScreen.hideAsync();
+      requestNotificationPermission();
     }
   }, [loaded, success, initializedTrackPlayer]);
 

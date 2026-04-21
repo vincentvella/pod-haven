@@ -5,6 +5,7 @@ import {
 } from "@/db/schema";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { parseFeedItems, RssItem } from "@/services/rss/parseRss";
+import { notifyNewEpisodes } from "@/services/notifications/episodeNotifications";
 
 type Podcast = typeof podcastsTable.$inferSelect;
 type Episode = typeof episodesTable.$inferSelect;
@@ -89,6 +90,11 @@ export async function fetchNewPodcasts(
     if (rows.length > 0) {
       onSavingEpisodes(rows.length);
       await insertAll(rows);
+      notifyNewEpisodes(
+        podcast.collectionName ?? podcast.trackName ?? "Podcast",
+        rows.length,
+        podcast.artworkUrl600,
+      ).catch(() => {});
     }
   }
 }
