@@ -1,12 +1,16 @@
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
-import { View, ScrollView, Alert } from "react-native";
+import { ActivityIndicator, View, ScrollView, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSettings, SPEED_STEPS, SKIP_INTERVAL_STEPS } from "@/hooks/useSettings";
 import { episodes, podcasts } from "@/db/schema";
 import { db } from "@/db/db";
 import { reloadAsync } from "expo-updates";
 import Updates from "@/services/updates/Updates";
+import { importOpml, exportOpml } from "@/services/opml/opml";
+import { addPodcast } from "@/api/podcasts";
+import { useRefresh } from "@/hooks/useRefresh";
+import { useState } from "react";
 
 function SettingRow({
   label,
@@ -67,6 +71,38 @@ function SectionHeader({ title }: { title: string }) {
 export default function SettingsScreen() {
   const { top } = useSafeAreaInsets();
   const { settings, update } = useSettings();
+  const { refresh } = useRefresh();
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  const onImport = async () => {
+    setImporting(true);
+    try {
+      const entries = await importOpml();
+      if (!entries.length) return;
+      const inserted = await Promise.all(
+        entries.map((e) =>
+          addPodcast({ feedUrl: e.feedUrl, collectionName: e.title } as any).catch(() => null),
+        ),
+      );
+      const valid = inserted.filter(Boolean) as NonNullable<typeof inserted[0]>[];
+      if (valid.length) await refresh(valid);
+      Alert.alert("Import complete", `Added ${valid.length} podcast${valid.length !== 1 ? "s" : ""}.`);
+    } catch {
+      Alert.alert("Import failed", "Could not read the OPML file.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const onExport = async () => {
+    setExporting(true);
+    try {
+      await exportOpml();
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const resetDb = () => {
     Alert.alert(
@@ -148,6 +184,29 @@ export default function SettingsScreen() {
             onChange={(v) => update({ episodesPerPodcast: v })}
           />
         </SettingRow>
+        <View className="h-px bg-slate-700" />
+        <View className="flex-row gap-3 py-3">
+          <Pressable
+            onPress={onImport}
+            disabled={importing}
+            className="flex-1 flex-row items-center justify-center gap-2 bg-slate-700 rounded-xl py-3"
+          >
+            {importing
+              ? <ActivityIndicator color="white" size="small" />
+              : <Text className="text-white font-semibold text-sm">Import OPML</Text>
+            }
+          </Pressable>
+          <Pressable
+            onPress={onExport}
+            disabled={exporting}
+            className="flex-1 flex-row items-center justify-center gap-2 bg-slate-700 rounded-xl py-3"
+          >
+            {exporting
+              ? <ActivityIndicator color="white" size="small" />
+              : <Text className="text-white font-semibold text-sm">Export OPML</Text>
+            }
+          </Pressable>
+        </View>
       </View>
 
       <SectionHeader title="Advanced" />
