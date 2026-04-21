@@ -40,10 +40,21 @@
 33. ~~Episode show notes~~ — scrollable notes/links panel accessible from the player
 34. ~~Bookmarks~~ — save a timestamp mid-episode; labeled; tap to seek back
 35. ~~Search within podcast~~ — filter episode titles on the podcast detail page
+36. ~~Up Next queue fix~~ — replaced missing `useQueue` (not in RNTP v4) with local hook using `getQueue` + events
 
 ---
 
 ## Backlog
+
+### Quick wins
+- [ ] **Share episode** — native share sheet with episode title + link from episode card
+- [ ] **Per-podcast notification toggle** — opt-out of new episode notifications per podcast
+- [ ] **Playback history screen** — recently listened episodes using existing `listenedAt` column
+
+### Medium effort
+- [ ] **Transcript support** — parse `podcast:transcript` RSS namespace; display in a sheet like show notes
+- [ ] **Podcast folders** — group subscriptions into categories once you have many shows
+- [ ] **Episode queue ordering** — oldest-first vs newest-first preference
 
 ### Native extensions (deferred)
 - [ ] **Trim silence** — dynamically skip silent gaps during playback (requires native audio processing)
