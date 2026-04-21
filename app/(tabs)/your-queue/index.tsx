@@ -18,6 +18,7 @@ import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { dismissEpisode, markEpisodeAsListened } from "@/services/audio/progressHandlers";
 import { useRefresh } from "@/hooks/useRefresh";
 import { useActionSheet } from "@/context/ActionSheetContext";
+import { useSettings } from "@/hooks/useSettings";
 import { useVideoContext } from "./_layout";
 import { isVideoEnclosure } from "@/services/audio/VideoPlayer";
 
@@ -121,8 +122,9 @@ const Separator = () => <View className="h-3" />;
 
 export default function QueueScreen() {
   const [episodeLimit, setEpisodeLimit] = useState(25);
+  const { settings, update } = useSettings();
   const { data: episodes } =
-    useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit);
+    useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit, settings.queueOrder);
   const loading = episodes.length === 0;
   const { top } = useSafeAreaInsets();
   const { refresh, status } = useRefresh();
@@ -202,8 +204,22 @@ export default function QueueScreen() {
           />
         }
         ListHeaderComponent={
-          <View className="pt-4 pb-2">
+          <View className="pt-4 pb-2 flex-row items-center justify-between">
             <Text type="heading">Your Queue</Text>
+            <Pressable
+              onPress={() => update({ queueOrder: settings.queueOrder === "newest" ? "oldest" : "newest" })}
+              className="flex-row items-center gap-1.5 bg-slate-800 rounded-full px-3 py-1.5"
+              hitSlop={8}
+            >
+              <TabBarIcon
+                name={settings.queueOrder === "oldest" ? "arrow-up" : "arrow-down"}
+                color="#9ca3af"
+                size={13}
+              />
+              <Text type="subtitle" className="text-xs">
+                {settings.queueOrder === "oldest" ? "Oldest first" : "Newest first"}
+              </Text>
+            </Pressable>
           </View>
         }
         ItemSeparatorComponent={Separator}

@@ -1,6 +1,6 @@
 import { episodes, podcasts } from "../schema";
 import { db } from "../db";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +24,7 @@ type QueueRow = {
   } | null;
 };
 
-const queueQuery = (limit: number) =>
+const queueQuery = (limit: number, order: "newest" | "oldest" = "newest") =>
   db
     .select({
       episodes: {
@@ -45,13 +45,14 @@ const queueQuery = (limit: number) =>
       },
     })
     .from(episodes)
-    .orderBy(desc(episodes.created))
+    .orderBy(order === "oldest" ? asc(episodes.created) : desc(episodes.created))
     .leftJoin(podcasts, eq(episodes.podcastId, podcasts.id))
     .where(and(eq(episodes.listened, false), eq(episodes.dismissed, false)))
     .limit(limit);
 
 export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
   limit = 25,
+  order: "newest" | "oldest" = "newest",
 ) {
   const [data, setData] = useState<QueueRow[]>([]);
   const [error, setError] = useState<Error | undefined>();
@@ -59,7 +60,7 @@ export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    queueQuery(limit)
+    queueQuery(limit, order)
       .then(setData)
       .catch(setError);
 
@@ -68,7 +69,7 @@ export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
       setIsRefreshing(true);
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
-        queueQuery(limit)
+        queueQuery(limit, order)
           .then((result) => {
             setData(result);
             setIsRefreshing(false);
@@ -84,7 +85,7 @@ export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
       listener.remove();
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [limit]);
+  }, [limit, order]);
 
   return { data, error, isRefreshing };
 }
