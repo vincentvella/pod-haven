@@ -24,6 +24,7 @@ import { getId } from "@/utils/getId";
 import { dismissEpisodesOlderThan, removePodcast } from "@/api/podcasts";
 import { useSettings } from "@/hooks/useSettings";
 import { usePodcastNotifications } from "@/hooks/usePodcastNotifications";
+import { setPodcastFolder } from "@/api/folders";
 
 type Episode = typeof episodesTable.$inferSelect;
 
@@ -121,6 +122,48 @@ export default function Podcast() {
   const [showAll, setShowAll] = useState(false);
   const feedUrl = podcast?.feedUrl ?? "";
   const { enabled: notificationsEnabled, toggle: toggleNotifications } = usePodcastNotifications(feedUrl);
+
+  const { data: allPodcastsForFolders } = useLiveQuery(
+    db.select({ folder: podcasts.folder }).from(podcasts),
+  );
+  const existingFolders = Array.from(
+    new Set(allPodcastsForFolders.map((p) => p.folder).filter(Boolean) as string[]),
+  ).sort();
+
+  const onAssignFolder = useCallback(() => {
+    const podcastId = getId(id);
+    const actions = [
+      ...existingFolders.map((name) => ({
+        label: name,
+        onPress: () => setPodcastFolder(podcastId, name),
+      })),
+      {
+        label: "New folder…",
+        onPress: () => {
+          Alert.prompt(
+            "New folder",
+            "Enter folder name",
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Create",
+                onPress: (value) => {
+                  const name = value?.trim();
+                  if (name) setPodcastFolder(podcastId, name);
+                },
+              },
+            ],
+            "plain-text",
+          );
+        },
+      },
+      ...(podcast?.folder
+        ? [{ label: "Remove from folder", onPress: () => setPodcastFolder(podcastId, null), destructive: true }]
+        : []),
+      { label: "Cancel", cancel: true },
+    ];
+    show({ title: podcast?.folder ? `In folder: ${podcast.folder}` : "Assign to folder", actions });
+  }, [existingFolders, id, podcast?.folder, show]);
   const [catchingUp, setCatchingUp] = useState(false);
   const [search, setSearch] = useState("");
   const { data: allEpisodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
@@ -322,6 +365,15 @@ export default function Podcast() {
                   </Text>
                 </Pressable>
               )}
+              <Pressable
+                onPress={onAssignFolder}
+                className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
+              >
+                <TabBarIcon name="folder-outline" color="#9ca3af" size={16} />
+                <Text type="subtitle" numberOfLines={1}>
+                  {podcast.folder ?? "Folder"}
+                </Text>
+              </Pressable>
             </View>
             <View className="flex-row items-center bg-slate-800 rounded-2xl px-3 h-10 gap-2 w-full">
               <TabBarIcon name="search" color="#6b7280" size={16} />

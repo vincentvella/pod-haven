@@ -33,6 +33,7 @@ export const podcasts = sqliteTable("podcasts", {
   contentAdvisoryRating: text("contentAdvisoryRating"),
   genreIds: text("genreIds", { mode: "json" }), // stringified array of genre ids
   genres: text("genres", { mode: "json" }), // stringified array of genre names
+  folder: text("folder"),
 });
 
 export const bookmarks = sqliteTable("bookmarks", {

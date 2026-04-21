@@ -1,7 +1,7 @@
-import { ActivityIndicator, RefreshControl, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
-import { memo, useCallback, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router } from "expo-router";
 import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,12 +27,16 @@ const PodcastItem = memo(function PodcastItem({ item }: { item: Podcast }) {
 const Separator = () => <View className="h-3" />;
 const keyExtractor = (item: Podcast) => item.feedUrl ?? "";
 
+const FOLDER_ALL = "__all__";
+const FOLDER_NONE = "__none__";
+
 export default function HomeScreen() {
   const { top } = useSafeAreaInsets();
   const { data: savedPodcasts, updatedAt } = usePodcasts();
   const loading = updatedAt === undefined;
   const { refresh, status } = useRefresh();
   const hasFetchedOnMount = useRef(false);
+  const [filter, setFilter] = useState<string>(FOLDER_ALL);
 
   useEffect(() => {
     if (hasFetchedOnMount.current || updatedAt === undefined) return;
@@ -40,16 +44,43 @@ export default function HomeScreen() {
     if (savedPodcasts?.length) refresh();
   }, [updatedAt]);
 
+  const folders = useMemo(() => {
+    const set = new Set<string>();
+    savedPodcasts?.forEach((p) => p.folder && set.add(p.folder));
+    return Array.from(set).sort();
+  }, [savedPodcasts]);
+
+  const filtered = useMemo(() => {
+    if (!savedPodcasts) return [];
+    if (filter === FOLDER_ALL) return savedPodcasts;
+    if (filter === FOLDER_NONE) return savedPodcasts.filter((p) => !p.folder);
+    return savedPodcasts.filter((p) => p.folder === filter);
+  }, [savedPodcasts, filter]);
+
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Podcast>) => <PodcastItem item={item} />,
     [],
   );
 
+  const FolderChip = ({ value, label }: { value: string; label: string }) => {
+    const active = filter === value;
+    return (
+      <Pressable
+        onPress={() => setFilter(value)}
+        className={`rounded-full px-3 py-1.5 ${active ? "bg-green-500" : "bg-slate-800"}`}
+      >
+        <Text className={`text-xs font-semibold ${active ? "text-black" : "text-gray-300"}`}>
+          {label}
+        </Text>
+      </Pressable>
+    );
+  };
+
   return (
     <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
       <FlashList
         keyExtractor={keyExtractor}
-        data={savedPodcasts}
+        data={filtered}
         renderItem={renderItem}
         contentContainerStyle={{ paddingHorizontal: 12 }}
         refreshControl={
@@ -60,8 +91,21 @@ export default function HomeScreen() {
           />
         }
         ListHeaderComponent={
-          <View className="pt-4 pb-2">
+          <View className="pt-4 pb-2 gap-3">
             <Text type="heading">Your Library</Text>
+            {folders.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                <FolderChip value={FOLDER_ALL} label="All" />
+                {folders.map((f) => (
+                  <FolderChip key={f} value={f} label={f} />
+                ))}
+                <FolderChip value={FOLDER_NONE} label="Uncategorized" />
+              </ScrollView>
+            )}
           </View>
         }
         ItemSeparatorComponent={Separator}
