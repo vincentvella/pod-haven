@@ -9,7 +9,7 @@ import TrackPlayer, {
 } from "react-native-track-player";
 import Scrubber from "@/components/Scrubber";
 import { saveEpisodeProgress } from "./progressHandlers";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -22,6 +22,8 @@ import { useSettings, SPEED_STEPS } from "@/hooks/useSettings";
 const PANEL_HEIGHT = 192;
 const HIDDEN = -(PANEL_HEIGHT + 20);
 
+const SLEEP_OPTIONS = [15, 30, 45, 60]; // minutes
+
 function formatTime(seconds: number) {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -29,6 +31,12 @@ function formatTime(seconds: number) {
   return h > 0
     ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
     : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatSleep(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 function ratio(n: number, d: number) {
@@ -72,16 +80,63 @@ export default function TrackPlayerStatusBar() {
   const tabBarOffset = 8;
   const { settings, update } = useSettings();
 
+  // Sleep timer — remaining seconds, null = off
+  const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
+  const sleepIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearSleepTimer = () => {
+    if (sleepIntervalRef.current) {
+      clearInterval(sleepIntervalRef.current);
+      sleepIntervalRef.current = null;
+    }
+    setSleepRemaining(null);
+  };
+
+  const startSleepTimer = (minutes: number) => {
+    clearSleepTimer();
+    setSleepRemaining(minutes * 60);
+    sleepIntervalRef.current = setInterval(() => {
+      setSleepRemaining((prev) => {
+        if (prev === null || prev <= 1) {
+          clearInterval(sleepIntervalRef.current!);
+          sleepIntervalRef.current = null;
+          TrackPlayer.pause();
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const cycleSleepTimer = () => {
+    if (sleepRemaining !== null) {
+      clearSleepTimer();
+      return;
+    }
+    startSleepTimer(SLEEP_OPTIONS[0]);
+  };
+
+  const onLongPressSleep = () => {
+    if (sleepRemaining === null) return;
+    const currentMinutes = Math.ceil(sleepRemaining / 60);
+    const idx = SLEEP_OPTIONS.indexOf(currentMinutes);
+    const next = SLEEP_OPTIONS[(idx + 1) % SLEEP_OPTIONS.length];
+    startSleepTimer(next);
+  };
+
+  useEffect(() => {
+    return () => { if (sleepIntervalRef.current) clearInterval(sleepIntervalRef.current); };
+  }, []);
+
   useEffect(() => {
     bottomPos.value = withSpring(currentTrack ? tabBarOffset : HIDDEN, {
       ...spring.enter,
     });
+    if (!currentTrack) clearSleepTimer();
   }, [currentTrack, tabBarOffset]);
 
   useEffect(() => {
-    if (currentTrack) {
-      TrackPlayer.setRate(settings.playbackSpeed);
-    }
+    if (currentTrack) TrackPlayer.setRate(settings.playbackSpeed);
   }, [currentTrack, settings.playbackSpeed]);
 
   const cycleSpeed = () => {
@@ -98,6 +153,7 @@ export default function TrackPlayerStatusBar() {
       if (e.translationY > PANEL_HEIGHT * 0.4) {
         bottomPos.value = withSpring(HIDDEN, spring.exit);
         TrackPlayer.reset();
+        clearSleepTimer();
       } else {
         bottomPos.value = withSpring(tabBarOffset, spring.exit);
       }
@@ -109,6 +165,7 @@ export default function TrackPlayerStatusBar() {
   }));
 
   const skip = settings.skipInterval;
+  const sleepActive = sleepRemaining !== null;
 
   return (
     <GestureDetector gesture={pan}>
@@ -183,6 +240,26 @@ export default function TrackPlayerStatusBar() {
           <Text className="text-white text-xs font-semibold">
             {settings.playbackSpeed === 1 ? "1x" : `${settings.playbackSpeed}x`}
           </Text>
+        </Pressable>
+
+        {/* Sleep timer badge */}
+        <Pressable
+          onPress={cycleSleepTimer}
+          onLongPress={onLongPressSleep}
+          hitSlop={8}
+          style={{ position: "absolute", bottom: 12, left: 16 }}
+          className={`flex-row items-center gap-1 rounded-lg px-2 py-1 ${sleepActive ? "bg-indigo-500/30" : "bg-slate-700"}`}
+        >
+          <TabBarIcon
+            name="moon"
+            color={sleepActive ? "#a5b4fc" : "#9ca3af"}
+            size={12}
+          />
+          {sleepActive && (
+            <Text className="text-indigo-300 text-xs font-semibold">
+              {formatSleep(sleepRemaining!)}
+            </Text>
+          )}
         </Pressable>
       </Animated.View>
     </GestureDetector>
