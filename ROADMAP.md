@@ -44,15 +44,13 @@
 37. ~~Share episode~~ — native share sheet with episode title + link; button on queue and podcast detail cards
 38. ~~Per-podcast notification toggle~~ — "Notify" pill on podcast detail header; persisted per feedUrl; checked before firing notifications
 39. ~~Playback history screen~~ — History tab showing listened episodes by `listenedAt` desc; relative timestamps; tap to replay
+40. ~~Episode queue ordering~~ — newest/oldest first toggle in queue header; persisted setting
+41. ~~Transcript support~~ — parses `podcast:transcript` RSS namespace (JSON segments / SRT / VTT / plain); player sheet with active-segment highlighting
+42. ~~Podcast folders~~ — optional `folder` column; horizontal chip filter on home; assign/create/remove from podcast detail
 
 ---
 
 ## Backlog
-
-### Medium effort
-- [ ] **Transcript support** — parse `podcast:transcript` RSS namespace; display in a sheet like show notes
-- [ ] **Podcast folders** — group subscriptions into categories once you have many shows
-- [ ] **Episode queue ordering** — oldest-first vs newest-first preference
 
 ### Native extensions (deferred)
 - [ ] **Trim silence** — dynamically skip silent gaps during playback (requires native audio processing)
