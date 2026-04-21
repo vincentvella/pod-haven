@@ -31,6 +31,20 @@ export default {
       bundleIdentifier: bundleId,
       infoPlist: {
         UIBackgroundModes: ["audio"],
+        // CarPlay scene registration — also requires com.apple.developer.carplay-audio
+        // entitlement added in Xcode > Signing & Capabilities
+        UIApplicationSceneManifest: {
+          UIApplicationSupportsMultipleScenes: true,
+          UISceneConfigurations: {
+            CPTemplateApplicationSceneSessionRoleApplication: [
+              {
+                UISceneClassName: "CPTemplateApplicationScene",
+                UISceneConfigurationName: "CarPlay Configuration",
+                UISceneDelegateClassName: "$(PRODUCT_MODULE_NAME).CarSceneDelegate",
+              },
+            ],
+          },
+        },
       },
     },
     android: {
