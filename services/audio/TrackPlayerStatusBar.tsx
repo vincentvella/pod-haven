@@ -20,6 +20,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSettings, SPEED_STEPS } from "@/hooks/useSettings";
 import { usePodcastSpeeds } from "@/hooks/usePodcastSpeeds";
 import UpNextSheet, { UpNextSheetRef } from "./UpNextSheet";
+import ShowNotesSheet, { ShowNotesSheetRef } from "./ShowNotesSheet";
 
 const PANEL_HEIGHT = 192;
 const HIDDEN = -(PANEL_HEIGHT + 20);
@@ -83,6 +84,7 @@ export default function TrackPlayerStatusBar() {
   const { settings, update } = useSettings();
   const { speeds, setSpeed } = usePodcastSpeeds();
   const upNextRef = useRef<UpNextSheetRef>(null);
+  const showNotesRef = useRef<ShowNotesSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
@@ -186,6 +188,7 @@ export default function TrackPlayerStatusBar() {
   return (
     <>
     <UpNextSheet ref={upNextRef} />
+    <ShowNotesSheet ref={showNotesRef} />
     <GestureDetector gesture={pan}>
       <Animated.View
         style={[
@@ -259,6 +262,18 @@ export default function TrackPlayerStatusBar() {
             {activeSpeed === 1 ? "1x" : `${activeSpeed}x`}
           </Text>
         </Pressable>
+
+        {/* Show notes button */}
+        {currentTrack?.id && (
+          <Pressable
+            onPress={() => showNotesRef.current?.open(currentTrack.id!)}
+            hitSlop={8}
+            style={{ position: "absolute", bottom: 12, right: 56 }}
+            className="bg-slate-700 rounded-lg px-2 py-1"
+          >
+            <TabBarIcon name="document-text-outline" color="#9ca3af" size={14} />
+          </Pressable>
+        )}
 
         {/* Sleep timer badge */}
         <Pressable
