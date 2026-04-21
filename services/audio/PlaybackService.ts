@@ -5,6 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import type { AppSettings } from "@/hooks/useSettings";
 
 const SETTINGS_PATH = FileSystem.documentDirectory + "settings.json";
+const PODCAST_SPEEDS_PATH = FileSystem.documentDirectory + "podcast-speeds.json";
 const SETTINGS_DEFAULTS = { playbackSpeed: 1, autoAdvance: true };
 
 async function readSettings(): Promise<Pick<AppSettings, "playbackSpeed" | "autoAdvance">> {
@@ -16,6 +17,18 @@ async function readSettings(): Promise<Pick<AppSettings, "playbackSpeed" | "auto
     }
   } catch {}
   return SETTINGS_DEFAULTS;
+}
+
+async function resolveSpeed(feedUrl: string | undefined, defaultSpeed: number): Promise<number> {
+  if (!feedUrl) return defaultSpeed;
+  try {
+    const info = await FileSystem.getInfoAsync(PODCAST_SPEEDS_PATH);
+    if (info.exists) {
+      const map = JSON.parse(await FileSystem.readAsStringAsync(PODCAST_SPEEDS_PATH)) as Record<string, number>;
+      return map[feedUrl] ?? defaultSpeed;
+    }
+  } catch {}
+  return defaultSpeed;
 }
 
 const PROGRESS_SAVE_INTERVAL_MS = 1_000;
@@ -68,7 +81,10 @@ module.exports = async function () {
     Event.PlaybackActiveTrackChanged,
     async ({ lastTrack, lastPosition }) => {
       const { playbackSpeed, autoAdvance } = await readSettings();
-      await TrackPlayer.setRate(playbackSpeed);
+      // track.headers.feedUrl is set when adding tracks
+      const feedUrl = (await TrackPlayer.getActiveTrack())?.headers?.feedUrl as string | undefined;
+      const rate = await resolveSpeed(feedUrl, playbackSpeed);
+      await TrackPlayer.setRate(rate);
 
       if (!lastTrack) return;
 

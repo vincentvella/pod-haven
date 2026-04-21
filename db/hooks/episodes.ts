@@ -20,6 +20,7 @@ type QueueRow = {
     artworkUrl600: string | null;
     artistName: string | null;
     collectionName: string | null;
+    feedUrl: string | null;
   } | null;
 };
 
@@ -40,6 +41,7 @@ const queueQuery = (limit: number) =>
         artworkUrl600: podcasts.artworkUrl600,
         artistName: podcasts.artistName,
         collectionName: podcasts.collectionName,
+        feedUrl: podcasts.feedUrl,
       },
     })
     .from(episodes)

@@ -43,7 +43,7 @@ export function convertItemsToTracks(
       artist: podcasts?.collectionName ?? "",
       artwork: podcasts?.artworkUrl600 ?? "",
       duration: convertItunesDuraitonToSeconds(episodes.itunes_duration ?? "00"),
-      headers: { id: `${episodes.id}`, ext },
+      headers: { id: `${episodes.id}`, ext, feedUrl: podcasts?.feedUrl ?? "" },
     });
   }
   return results;

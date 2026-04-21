@@ -18,6 +18,7 @@ import Animated, {
 import { spring } from "@/constants/springs";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSettings, SPEED_STEPS } from "@/hooks/useSettings";
+import { usePodcastSpeeds } from "@/hooks/usePodcastSpeeds";
 
 const PANEL_HEIGHT = 192;
 const HIDDEN = -(PANEL_HEIGHT + 20);
@@ -79,6 +80,9 @@ export default function TrackPlayerStatusBar() {
   const bottomPos = useSharedValue(HIDDEN);
   const tabBarOffset = 8;
   const { settings, update } = useSettings();
+  const { speeds, setSpeed } = usePodcastSpeeds();
+  const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
+  const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
   // Sleep timer — remaining seconds, null = off
   const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
@@ -136,13 +140,19 @@ export default function TrackPlayerStatusBar() {
   }, [currentTrack, tabBarOffset]);
 
   useEffect(() => {
-    if (currentTrack) TrackPlayer.setRate(settings.playbackSpeed);
-  }, [currentTrack, settings.playbackSpeed]);
+    if (currentTrack) TrackPlayer.setRate(activeSpeed);
+  }, [currentTrack, activeSpeed]);
 
   const cycleSpeed = () => {
-    const idx = SPEED_STEPS.indexOf(settings.playbackSpeed);
+    const idx = SPEED_STEPS.indexOf(activeSpeed);
     const next = SPEED_STEPS[(idx + 1) % SPEED_STEPS.length];
-    update({ playbackSpeed: next });
+    // If there's a feedUrl, store as per-podcast override; otherwise update global default
+    if (feedUrl) {
+      setSpeed(feedUrl, next);
+    } else {
+      update({ playbackSpeed: next });
+    }
+    TrackPlayer.setRate(next);
   };
 
   const pan = Gesture.Pan()
@@ -238,7 +248,7 @@ export default function TrackPlayerStatusBar() {
           className="bg-slate-700 rounded-lg px-2 py-1"
         >
           <Text className="text-white text-xs font-semibold">
-            {settings.playbackSpeed === 1 ? "1x" : `${settings.playbackSpeed}x`}
+            {activeSpeed === 1 ? "1x" : `${activeSpeed}x`}
           </Text>
         </Pressable>
 
