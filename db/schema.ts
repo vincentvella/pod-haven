@@ -69,6 +69,7 @@ export const episodes = sqliteTable("episodes", {
   listened: integer("listened", { mode: "boolean" }).default(false),
   dismissed: integer("dismissed", { mode: "boolean" }).default(false),
   progress: integer("progress").default(0),
+  listenedAt: integer("listenedAt"),
 }, (t) => [
   index("idx_episodes_podcastId").on(t.podcastId),
   index("idx_episodes_listened_dismissed").on(t.listened, t.dismissed),

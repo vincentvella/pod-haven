@@ -10,6 +10,7 @@ import Updates from "@/services/updates/Updates";
 import { importOpml, exportOpml } from "@/services/opml/opml";
 import { addPodcast } from "@/api/podcasts";
 import { useRefresh } from "@/hooks/useRefresh";
+import { useListeningStats } from "@/hooks/useListeningStats";
 import { useState } from "react";
 
 function SettingRow({
@@ -72,6 +73,7 @@ export default function SettingsScreen() {
   const { top } = useSafeAreaInsets();
   const { settings, update } = useSettings();
   const { refresh } = useRefresh();
+  const stats = useListeningStats();
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -169,6 +171,21 @@ export default function SettingsScreen() {
             />
           </Pressable>
         </SettingRow>
+      </View>
+
+      <SectionHeader title="Listening Stats" />
+      <View className="bg-slate-800 rounded-2xl p-4 flex-row flex-wrap gap-3">
+        {[
+          { label: "This week", value: `${stats.weekEpisodes} ep`, sub: `${stats.weekMinutes} min` },
+          { label: "All time", value: `${stats.totalEpisodes} ep`, sub: `${stats.totalHours} hrs` },
+          { label: "Top podcast", value: stats.topPodcast ?? "—", sub: null },
+        ].map((stat) => (
+          <View key={stat.label} className="flex-1 min-w-[28%] bg-slate-700 rounded-xl p-3 gap-0.5">
+            <Text type="subtitle" className="text-xs">{stat.label}</Text>
+            <Text type="title" numberOfLines={2}>{stat.value}</Text>
+            {stat.sub && <Text type="subtitle" className="text-xs">{stat.sub}</Text>}
+          </View>
+        ))}
       </View>
 
       <SectionHeader title="Library" />

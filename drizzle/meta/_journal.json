@@ -50,6 +50,13 @@
       "when": 1776745756904,
       "tag": "0006_slim_preak",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1776745885300,
+      "tag": "0007_right_ezekiel",
+      "breakpoints": true
     }
   ]
 }

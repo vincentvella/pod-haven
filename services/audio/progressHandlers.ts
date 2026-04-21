@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 export async function markEpisodeAsListened(id: string) {
   await db
     .update(episodes)
-    .set({ listened: true })
+    .set({ listened: true, listenedAt: Date.now() })
     .where(eq(episodes.episodeId, id));
 }
 
