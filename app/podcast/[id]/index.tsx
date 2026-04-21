@@ -6,6 +6,7 @@ import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { db } from "@/db/db";
 import { useEpisodes } from "@/db/hooks/episodes";
 import { episodes as episodesTable, podcasts } from "@/db/schema";
+import { Share } from "react-native";
 import {
   convertItemsToTracks,
   convertItunesDuraitonToSeconds,
@@ -33,6 +34,7 @@ type EpisodeItemProps = {
   onAddToQueueInfo: () => void;
   onPlayInfo: () => void;
   onLongPressCard: () => void;
+  onShare: (id: number) => void;
 };
 
 const EpisodeItem = memo(function EpisodeItem({
@@ -43,6 +45,7 @@ const EpisodeItem = memo(function EpisodeItem({
   onAddToQueueInfo,
   onPlayInfo,
   onLongPressCard,
+  onShare,
 }: EpisodeItemProps) {
   const description = stripHtml(item.description ?? "<div></div>");
   const dateStr = new Date(item.created ?? 0).toLocaleDateString();
@@ -70,6 +73,13 @@ const EpisodeItem = memo(function EpisodeItem({
           <View className="flex-1" />
           <View className="flex-row items-center gap-2">
             <DownloadButton uri={item.enclosures?.[0]?.url ?? ""} id={item.id} />
+            <Pressable
+              onPress={() => onShare(item.id)}
+              hitSlop={10}
+              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
+            >
+              <TabBarIcon name="share-outline" color="#9ca3af" size={14} />
+            </Pressable>
             <Pressable
               onPress={() => onAddToQueue(item.id)}
               onLongPress={onAddToQueueInfo}
@@ -195,6 +205,13 @@ export default function Podcast() {
     [getTrackForEpisode],
   );
 
+  const onShareEpisode = useCallback((episodeId: number) => {
+    const episode = episodes.find((e) => e.id === episodeId);
+    if (!episode) return;
+    const parts = [episode.title, episode.link].filter(Boolean);
+    Share.share({ message: parts.join("\n") });
+  }, [episodes]);
+
   const onCaughtUp = useCallback(
     async (episodeId: number) => {
       const episode = episodes.find((e) => e.id === episodeId);
@@ -216,6 +233,7 @@ export default function Podcast() {
         onPress={onPressItem}
         onAddToQueue={onAddToQueue}
         onCaughtUp={onCaughtUp}
+        onShare={onShareEpisode}
         onAddToQueueInfo={() =>
           show({ title: "Add to Queue", message: "Appends this episode to the end of your queue." })
         }
@@ -234,7 +252,7 @@ export default function Podcast() {
         }
       />
     ),
-    [onPressItem, onAddToQueue, onCaughtUp, show],
+    [onPressItem, onAddToQueue, onCaughtUp, onShareEpisode, show],
   );
 
   if (!podcast) return null;

@@ -1,4 +1,4 @@
-import { ActivityIndicator, RefreshControl, View } from "react-native";
+import { ActivityIndicator, RefreshControl, Share, View } from "react-native";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/Pressable";
@@ -32,6 +32,7 @@ type QueueItemProps = {
   onDismiss: () => void;
   onDismissInfo: () => void;
   onMarkListenedInfo: () => void;
+  onShare: () => void;
 };
 
 const QueueEpisodeItem = memo(function QueueEpisodeItem({
@@ -41,6 +42,7 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({
   onDismiss,
   onDismissInfo,
   onMarkListenedInfo,
+  onShare,
 }: QueueItemProps) {
   const description = stripHtml(item.episodes.description ?? "<div></div>");
   return (
@@ -78,6 +80,13 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({
               id={item.episodes.id}
               uri={item.episodes.enclosures?.[0]?.url ?? ""}
             />
+            <Pressable
+              onPress={onShare}
+              hitSlop={10}
+              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
+            >
+              <TabBarIcon name="share-outline" color="#9ca3af" size={14} />
+            </Pressable>
             <Pressable
               onPress={onDismiss}
               onLongPress={onDismissInfo}
@@ -157,6 +166,10 @@ export default function QueueScreen() {
         onPress={() => onPressItem(index)}
         onMarkListened={() => markEpisodeAsListened(item.episodes.episodeId ?? "")}
         onDismiss={() => dismissEpisode(item.episodes.id)}
+        onShare={() => {
+          const parts = [item.episodes.title, item.episodes.link].filter(Boolean);
+          Share.share({ message: parts.join("\n") });
+        }}
         onDismissInfo={() =>
           show({
             title: "Dismiss",
