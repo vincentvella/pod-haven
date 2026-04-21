@@ -41,15 +41,13 @@
 34. ~~Bookmarks~~ — save a timestamp mid-episode; labeled; tap to seek back
 35. ~~Search within podcast~~ — filter episode titles on the podcast detail page
 36. ~~Up Next queue fix~~ — replaced missing `useQueue` (not in RNTP v4) with local hook using `getQueue` + events
+37. ~~Share episode~~ — native share sheet with episode title + link; button on queue and podcast detail cards
+38. ~~Per-podcast notification toggle~~ — "Notify" pill on podcast detail header; persisted per feedUrl; checked before firing notifications
+39. ~~Playback history screen~~ — History tab showing listened episodes by `listenedAt` desc; relative timestamps; tap to replay
 
 ---
 
 ## Backlog
-
-### Quick wins
-- [ ] **Share episode** — native share sheet with episode title + link from episode card
-- [ ] **Per-podcast notification toggle** — opt-out of new episode notifications per podcast
-- [ ] **Playback history screen** — recently listened episodes using existing `listenedAt` column
 
 ### Medium effort
 - [ ] **Transcript support** — parse `podcast:transcript` RSS namespace; display in a sheet like show notes
