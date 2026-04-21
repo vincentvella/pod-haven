@@ -16,7 +16,7 @@ import { eq } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useGlobalSearchParams, useNavigation, router } from "expo-router";
 import { memo, useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, View } from "react-native";
+import { ActivityIndicator, Alert, Image, TextInput, View } from "react-native";
 import { useActionSheet } from "@/context/ActionSheetContext";
 import TrackPlayer from "react-native-track-player";
 import { getId } from "@/utils/getId";
@@ -109,10 +109,16 @@ export default function Podcast() {
   const [episodeLimit, setEpisodeLimit] = useState(settings.episodesPerPodcast);
   const [showAll, setShowAll] = useState(false);
   const [catchingUp, setCatchingUp] = useState(false);
+  const [search, setSearch] = useState("");
   const { data: allEpisodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
-  const episodes = showAll
+  const filteredEpisodes = showAll
     ? allEpisodes
     : allEpisodes.filter((e) => !e.listened && !e.dismissed);
+  const episodes = search.trim()
+    ? filteredEpisodes.filter((e) =>
+        e.title?.toLowerCase().includes(search.toLowerCase()),
+      )
+    : filteredEpisodes;
   const episodesLoading = updatedAt === undefined;
   const { data: podcastData } = useLiveQuery(
     db.select().from(podcasts).where(eq(podcasts.id, getId(id))),
@@ -279,6 +285,22 @@ export default function Podcast() {
                 {showAll ? "Hide listened" : "Show all episodes"}
               </Text>
             </Pressable>
+            <View className="flex-row items-center bg-slate-800 rounded-2xl px-3 h-10 gap-2 w-full">
+              <TabBarIcon name="search" color="#6b7280" size={16} />
+              <TextInput
+                placeholder="Search episodes…"
+                placeholderTextColor="#6b7280"
+                className="flex-1 text-white text-sm"
+                value={search}
+                onChangeText={setSearch}
+                returnKeyType="search"
+              />
+              {search.length > 0 && (
+                <Pressable onPress={() => setSearch("")} hitSlop={8}>
+                  <TabBarIcon name="close-circle" color="#6b7280" size={16} />
+                </Pressable>
+              )}
+            </View>
           </View>
         }
         ListEmptyComponent={() =>
