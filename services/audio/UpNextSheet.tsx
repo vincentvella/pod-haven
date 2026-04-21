@@ -1,4 +1,4 @@
-import { useCallback, useRef, forwardRef, useImperativeHandle } from "react";
+import { useCallback, useRef, forwardRef, useImperativeHandle, useState, useEffect } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
@@ -9,11 +9,23 @@ import {
   BottomSheetBackdrop,
 } from "@gorhom/bottom-sheet";
 import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
-import TrackPlayer, { Track, useActiveTrack, useQueue } from "react-native-track-player";
+import TrackPlayer, { Track, useActiveTrack, useTrackPlayerEvents, Event } from "react-native-track-player";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "@/components/Image";
 
 export type UpNextSheetRef = { open: () => void; close: () => void };
+
+function useQueue(): Track[] {
+  const [queue, setQueue] = useState<Track[]>([]);
+  useEffect(() => {
+    TrackPlayer.getQueue().then(setQueue).catch(() => {});
+  }, []);
+  useTrackPlayerEvents(
+    [Event.PlaybackActiveTrackChanged, Event.PlaybackQueueEnded],
+    () => { TrackPlayer.getQueue().then(setQueue).catch(() => {}); },
+  );
+  return queue;
+}
 
 const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
   const sheetRef = useRef<BottomSheetModal>(null);
