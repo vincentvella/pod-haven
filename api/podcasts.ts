@@ -40,6 +40,8 @@ function toEpisodeRow(item: RssItem, podcastId: number): Omit<Episode, "id"> {
     listened: false,
     dismissed: false,
     progress: 0,
+    listenedAt: null,
+    chaptersUrl: item.chaptersUrl,
   };
 }
 

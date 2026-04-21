@@ -22,8 +22,9 @@ import { usePodcastSpeeds } from "@/hooks/usePodcastSpeeds";
 import UpNextSheet, { UpNextSheetRef } from "./UpNextSheet";
 import ShowNotesSheet, { ShowNotesSheetRef } from "./ShowNotesSheet";
 import BookmarksSheet, { BookmarksSheetRef } from "./BookmarksSheet";
+import ChaptersSheet, { ChaptersSheetRef } from "./ChaptersSheet";
 
-const PANEL_HEIGHT = 192;
+const PANEL_HEIGHT = 208;
 const HIDDEN = -(PANEL_HEIGHT + 20);
 
 const SLEEP_OPTIONS = [15, 30, 45, 60]; // minutes
@@ -87,6 +88,7 @@ export default function TrackPlayerStatusBar() {
   const upNextRef = useRef<UpNextSheetRef>(null);
   const showNotesRef = useRef<ShowNotesSheetRef>(null);
   const bookmarksRef = useRef<BookmarksSheetRef>(null);
+  const chaptersRef = useRef<ChaptersSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
@@ -192,6 +194,7 @@ export default function TrackPlayerStatusBar() {
     <UpNextSheet ref={upNextRef} />
     <ShowNotesSheet ref={showNotesRef} />
     <BookmarksSheet ref={bookmarksRef} />
+    <ChaptersSheet ref={chaptersRef} />
     <GestureDetector gesture={pan}>
       <Animated.View
         style={[
@@ -254,44 +257,51 @@ export default function TrackPlayerStatusBar() {
           </Pressable>
         </View>
 
-        {/* Speed badge */}
-        <Pressable
-          onPress={cycleSpeed}
-          hitSlop={8}
-          style={{ position: "absolute", bottom: 12, right: 16 }}
-          className="bg-slate-700 rounded-lg px-2 py-1"
-        >
-          <Text className="text-white text-xs font-semibold">
-            {activeSpeed === 1 ? "1x" : `${activeSpeed}x`}
-          </Text>
-        </Pressable>
-
-        {/* Show notes button */}
-        {currentTrack?.id && (
+        {/* Bottom action row: chapters, notes, bookmarks, speed */}
+        <View className="flex-row items-center justify-between px-4 mt-1">
           <Pressable
-            onPress={() => showNotesRef.current?.open(currentTrack.id!)}
+            onPress={cycleSpeed}
             hitSlop={8}
-            style={{ position: "absolute", bottom: 12, right: 56 }}
             className="bg-slate-700 rounded-lg px-2 py-1"
           >
-            <TabBarIcon name="document-text-outline" color="#9ca3af" size={14} />
+            <Text className="text-white text-xs font-semibold">
+              {activeSpeed === 1 ? "1x" : `${activeSpeed}x`}
+            </Text>
           </Pressable>
-        )}
 
-        {/* Bookmarks button */}
-        {currentTrack?.id && (
-          <Pressable
-            onPress={() => bookmarksRef.current?.open(
-              currentTrack.id!,
-              Number(currentTrack.headers?.id ?? 0),
+          <View className="flex-row items-center gap-3">
+            {currentTrack?.id && (
+              <Pressable
+                hitSlop={10}
+                onPress={() => chaptersRef.current?.open(currentTrack.id!)}
+                className="bg-slate-700 rounded-lg px-2 py-1"
+              >
+                <TabBarIcon name="list-outline" color="#9ca3af" size={14} />
+              </Pressable>
             )}
-            hitSlop={8}
-            style={{ position: "absolute", bottom: 12, right: 96 }}
-            className="bg-slate-700 rounded-lg px-2 py-1"
-          >
-            <TabBarIcon name="bookmark-outline" color="#9ca3af" size={14} />
-          </Pressable>
-        )}
+            {currentTrack?.id && (
+              <Pressable
+                hitSlop={10}
+                onPress={() => showNotesRef.current?.open(currentTrack.id!)}
+                className="bg-slate-700 rounded-lg px-2 py-1"
+              >
+                <TabBarIcon name="document-text-outline" color="#9ca3af" size={14} />
+              </Pressable>
+            )}
+            {currentTrack?.id && (
+              <Pressable
+                hitSlop={10}
+                onPress={() => bookmarksRef.current?.open(
+                  currentTrack.id!,
+                  Number(currentTrack.headers?.id ?? 0),
+                )}
+                className="bg-slate-700 rounded-lg px-2 py-1"
+              >
+                <TabBarIcon name="bookmark-outline" color="#9ca3af" size={14} />
+              </Pressable>
+            )}
+          </View>
+        </View>
 
         {/* Sleep timer badge */}
         <Pressable

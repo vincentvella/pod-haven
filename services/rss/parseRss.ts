@@ -9,6 +9,7 @@ export interface RssItem {
   enclosures: { url: string; length: string; type: string }[] | null;
   itunes_duration: string | null;
   itunes_episode_type: string | null;
+  chaptersUrl: string | null;
 }
 
 function getTagContent(xml: string, tag: string): string | null {
@@ -46,13 +47,17 @@ function parseEnclosures(
   return results.length ? results : null;
 }
 
+function parsePodcastChaptersUrl(itemXml: string): string | null {
+  const re = /<podcast:chapters[^>]+url="([^"]+)"/i;
+  return itemXml.match(re)?.[1] ?? null;
+}
+
 function parseItem(itemXml: string): RssItem {
   const pubDate = getTagContent(itemXml, "pubDate");
   const created = parseDate(pubDate);
   return {
     id: getTagContent(itemXml, "guid"),
     title: getTagContent(itemXml, "title"),
-    // description is a short summary — skip content/content_encoded (large HTML, unused in UI)
     description: getTagContent(itemXml, "description"),
     link: getTagContent(itemXml, "link"),
     published: created,
@@ -61,6 +66,7 @@ function parseItem(itemXml: string): RssItem {
     enclosures: parseEnclosures(itemXml),
     itunes_duration: getTagContent(itemXml, "itunes:duration"),
     itunes_episode_type: getTagContent(itemXml, "itunes:episodeType"),
+    chaptersUrl: parsePodcastChaptersUrl(itemXml),
   };
 }
 
