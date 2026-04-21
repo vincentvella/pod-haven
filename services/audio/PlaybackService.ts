@@ -63,6 +63,18 @@ module.exports = async function () {
     async () => await TrackPlayer.skipToPrevious(),
   );
   TrackPlayer.addEventListener(
+    Event.RemoteJumpForward,
+    async ({ interval }) => await TrackPlayer.seekBy(interval),
+  );
+  TrackPlayer.addEventListener(
+    Event.RemoteJumpBackward,
+    async ({ interval }) => await TrackPlayer.seekBy(-interval),
+  );
+  TrackPlayer.addEventListener(
+    Event.RemoteSeek,
+    async ({ position }) => await TrackPlayer.seekTo(position),
+  );
+  TrackPlayer.addEventListener(
     Event.RemoteDuck,
     async ({ paused, permanent }) => {
       if (permanent) {

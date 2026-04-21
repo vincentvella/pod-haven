@@ -13,26 +13,32 @@ function useSetupTrackPlayer() {
       }).then(() => {
         TrackPlayer.updateOptions({
           progressUpdateEventInterval: 1,
-          // Media control capabilities
           capabilities: [
             Capability.Play,
             Capability.Pause,
             Capability.SkipToNext,
             Capability.SkipToPrevious,
             Capability.Stop,
+            Capability.SeekTo,
+            Capability.JumpForward,
+            Capability.JumpBackward,
           ],
-          // Capabilities that will show up when the notification is in the compact form on Android
           compactCapabilities: [
             Capability.Play,
             Capability.Pause,
-            Capability.Stop,
+            Capability.SkipToNext,
+          ],
+          forwardJumpInterval: 30,
+          backwardJumpInterval: 15,
+          notificationCapabilities: [
+            Capability.Play,
+            Capability.Pause,
             Capability.SkipToNext,
             Capability.SkipToPrevious,
+            Capability.SeekTo,
           ],
           android: {
-            // This is the default behavior
-            appKilledPlaybackBehavior:
-              AppKilledPlaybackBehavior.ContinuePlayback,
+            appKilledPlaybackBehavior: AppKilledPlaybackBehavior.ContinuePlayback,
           },
         }).then(() => {
           setInitializedTrackPlayer(true);
