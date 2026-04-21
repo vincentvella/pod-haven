@@ -35,6 +35,15 @@ export const podcasts = sqliteTable("podcasts", {
   genres: text("genres", { mode: "json" }), // stringified array of genre names
 });
 
+export const bookmarks = sqliteTable("bookmarks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  episodeId: text("episodeId").notNull(),
+  episodeDbId: integer("episodeDbId").references(() => episodes.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  label: text("label"),
+  createdAt: integer("createdAt").notNull(),
+});
+
 export const episodes = sqliteTable("episodes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   episodeId: text("episodeId"),

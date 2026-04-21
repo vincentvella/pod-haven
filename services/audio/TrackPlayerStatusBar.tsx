@@ -21,6 +21,7 @@ import { useSettings, SPEED_STEPS } from "@/hooks/useSettings";
 import { usePodcastSpeeds } from "@/hooks/usePodcastSpeeds";
 import UpNextSheet, { UpNextSheetRef } from "./UpNextSheet";
 import ShowNotesSheet, { ShowNotesSheetRef } from "./ShowNotesSheet";
+import BookmarksSheet, { BookmarksSheetRef } from "./BookmarksSheet";
 
 const PANEL_HEIGHT = 192;
 const HIDDEN = -(PANEL_HEIGHT + 20);
@@ -85,6 +86,7 @@ export default function TrackPlayerStatusBar() {
   const { speeds, setSpeed } = usePodcastSpeeds();
   const upNextRef = useRef<UpNextSheetRef>(null);
   const showNotesRef = useRef<ShowNotesSheetRef>(null);
+  const bookmarksRef = useRef<BookmarksSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
@@ -189,6 +191,7 @@ export default function TrackPlayerStatusBar() {
     <>
     <UpNextSheet ref={upNextRef} />
     <ShowNotesSheet ref={showNotesRef} />
+    <BookmarksSheet ref={bookmarksRef} />
     <GestureDetector gesture={pan}>
       <Animated.View
         style={[
@@ -272,6 +275,21 @@ export default function TrackPlayerStatusBar() {
             className="bg-slate-700 rounded-lg px-2 py-1"
           >
             <TabBarIcon name="document-text-outline" color="#9ca3af" size={14} />
+          </Pressable>
+        )}
+
+        {/* Bookmarks button */}
+        {currentTrack?.id && (
+          <Pressable
+            onPress={() => bookmarksRef.current?.open(
+              currentTrack.id!,
+              Number(currentTrack.headers?.id ?? 0),
+            )}
+            hitSlop={8}
+            style={{ position: "absolute", bottom: 12, right: 96 }}
+            className="bg-slate-700 rounded-lg px-2 py-1"
+          >
+            <TabBarIcon name="bookmark-outline" color="#9ca3af" size={14} />
           </Pressable>
         )}
 
