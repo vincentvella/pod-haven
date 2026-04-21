@@ -1,6 +1,6 @@
 import { episodes, podcasts } from "../schema";
 import { db } from "../db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { useEffect, useRef, useState } from "react";
@@ -117,6 +117,33 @@ export function useEpisodes(podcastId: number, limit = 50) {
       .from(episodes)
       .orderBy(desc(episodes.created))
       .where(eq(episodes.podcastId, podcastId))
+      .limit(limit),
+  );
+}
+
+export function useListenedEpisodes(limit = 50) {
+  return useLiveQuery(
+    db
+      .select({
+        episodes: {
+          id: episodes.id,
+          episodeId: episodes.episodeId,
+          title: episodes.title,
+          listenedAt: episodes.listenedAt,
+          itunes_duration: episodes.itunes_duration,
+          enclosures: episodes.enclosures,
+          progress: episodes.progress,
+        },
+        podcasts: {
+          collectionName: podcasts.collectionName,
+          artworkUrl600: podcasts.artworkUrl600,
+          feedUrl: podcasts.feedUrl,
+        },
+      })
+      .from(episodes)
+      .leftJoin(podcasts, eq(episodes.podcastId, podcasts.id))
+      .where(isNotNull(episodes.listenedAt))
+      .orderBy(desc(episodes.listenedAt))
       .limit(limit),
   );
 }
