@@ -9,7 +9,7 @@ import TrackPlayer, {
 } from "react-native-track-player";
 import Scrubber from "@/components/Scrubber";
 import { saveEpisodeProgress } from "./progressHandlers";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -19,6 +19,7 @@ import { spring } from "@/constants/springs";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSettings, SPEED_STEPS } from "@/hooks/useSettings";
 import { usePodcastSpeeds } from "@/hooks/usePodcastSpeeds";
+import UpNextSheet, { UpNextSheetRef } from "./UpNextSheet";
 
 const PANEL_HEIGHT = 192;
 const HIDDEN = -(PANEL_HEIGHT + 20);
@@ -81,6 +82,7 @@ export default function TrackPlayerStatusBar() {
   const tabBarOffset = 8;
   const { settings, update } = useSettings();
   const { speeds, setSpeed } = usePodcastSpeeds();
+  const upNextRef = useRef<UpNextSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
@@ -160,7 +162,11 @@ export default function TrackPlayerStatusBar() {
       if (e.translationY > 0) bottomPos.value = tabBarOffset - e.translationY;
     })
     .onEnd((e) => {
-      if (e.translationY > PANEL_HEIGHT * 0.4) {
+      if (e.translationY < -40) {
+        // swipe up — open Up Next sheet
+        bottomPos.value = withSpring(tabBarOffset, spring.exit);
+        upNextRef.current?.open();
+      } else if (e.translationY > PANEL_HEIGHT * 0.4) {
         bottomPos.value = withSpring(HIDDEN, spring.exit);
         TrackPlayer.reset();
         clearSleepTimer();
@@ -178,6 +184,8 @@ export default function TrackPlayerStatusBar() {
   const sleepActive = sleepRemaining !== null;
 
   return (
+    <>
+    <UpNextSheet ref={upNextRef} />
     <GestureDetector gesture={pan}>
       <Animated.View
         style={[
@@ -273,5 +281,6 @@ export default function TrackPlayerStatusBar() {
         </Pressable>
       </Animated.View>
     </GestureDetector>
+    </>
   );
 }
