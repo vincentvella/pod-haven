@@ -123,9 +123,9 @@ const Separator = () => <View className="h-3" />;
 export default function QueueScreen() {
   const [episodeLimit, setEpisodeLimit] = useState(25);
   const { settings, update } = useSettings();
-  const { data: episodes } =
+  const { data: episodes, loaded } =
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit, settings.queueOrder);
-  const loading = episodes.length === 0;
+  const loading = !loaded;
   const { top } = useSafeAreaInsets();
   const { refresh, status } = useRefresh();
   const { show } = useActionSheet();

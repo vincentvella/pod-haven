@@ -57,12 +57,19 @@ export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
   const [data, setData] = useState<QueueRow[]>([]);
   const [error, setError] = useState<Error | undefined>();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     queueQuery(limit, order)
-      .then(setData)
-      .catch(setError);
+      .then((result) => {
+        setData(result);
+        setLoaded(true);
+      })
+      .catch((err) => {
+        setError(err);
+        setLoaded(true);
+      });
 
     const listener = addDatabaseChangeListener(({ tableName }) => {
       if (tableName !== "episodes" && tableName !== "podcasts") return;
@@ -73,10 +80,12 @@ export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
           .then((result) => {
             setData(result);
             setIsRefreshing(false);
+            setLoaded(true);
           })
           .catch((err) => {
             setError(err);
             setIsRefreshing(false);
+            setLoaded(true);
           });
       }, 100);
     });
@@ -87,7 +96,7 @@ export function useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(
     };
   }, [limit, order]);
 
-  return { data, error, isRefreshing };
+  return { data, error, isRefreshing, loaded };
 }
 
 export function useIsEpisodesUpdating() {
