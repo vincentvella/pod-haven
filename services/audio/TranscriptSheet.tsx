@@ -1,6 +1,7 @@
 import { forwardRef, useImperativeHandle, useRef, useState, useCallback } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Text } from "@/components/Text";
+import { Pressable } from "@/components/Pressable";
 import {
   BottomSheetModal,
   BottomSheetFlatList,
@@ -9,11 +10,40 @@ import {
 } from "@gorhom/bottom-sheet";
 import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useProgress } from "react-native-track-player";
+import TrackPlayer, { useProgress } from "react-native-track-player";
 import { db } from "@/db/db";
 import { episodes } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { stripHtml } from "@/utils/html";
+import * as WebBrowser from "expo-web-browser";
+
+const URL_REGEX = /\b(https?:\/\/[^\s<>"']+)/g;
+
+function renderLinkifiedText(body: string) {
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let m: RegExpExecArray | null;
+  URL_REGEX.lastIndex = 0;
+  while ((m = URL_REGEX.exec(body)) !== null) {
+    if (m.index > lastIndex) parts.push(body.slice(lastIndex, m.index));
+    const url = m[0];
+    parts.push(
+      <Text
+        key={`${m.index}-${url}`}
+        className="text-indigo-300 underline"
+        onPress={(e) => {
+          e.stopPropagation?.();
+          WebBrowser.openBrowserAsync(url).catch(() => {});
+        }}
+      >
+        {url}
+      </Text>,
+    );
+    lastIndex = m.index + url.length;
+  }
+  if (lastIndex < body.length) parts.push(body.slice(lastIndex));
+  return parts.length ? parts : [body];
+}
 
 export type TranscriptSheetRef = { open: (episodeId: string) => void };
 
@@ -92,8 +122,11 @@ function SegmentsList({ segments }: { segments: Segment[] }) {
       ItemSeparatorComponent={() => <View className="h-2" />}
       renderItem={({ item, index }) => {
         const isActive = index === activeIndex;
+        const canSeek = item.startTime != null;
         return (
-          <View
+          <Pressable
+            onPress={() => { if (canSeek) TrackPlayer.seekTo(item.startTime!); }}
+            disabled={!canSeek}
             className={`rounded-2xl px-4 py-2 ${isActive ? "bg-slate-700" : ""}`}
           >
             {item.speaker ? (
@@ -103,9 +136,9 @@ function SegmentsList({ segments }: { segments: Segment[] }) {
               type={isActive ? "title" : "body"}
               className={isActive ? "text-white" : ""}
             >
-              {item.body}
+              {renderLinkifiedText(item.body)}
             </Text>
-          </View>
+          </Pressable>
         );
       }}
     />
@@ -119,7 +152,7 @@ function PlainText({ text }: { text: string }) {
       <View className="py-3 mb-1">
         <Text type="heading">Transcript</Text>
       </View>
-      <Text type="body">{text}</Text>
+      <Text type="body">{renderLinkifiedText(text)}</Text>
     </BottomSheetScrollView>
   );
 }
@@ -134,7 +167,7 @@ const TranscriptSheet = forwardRef<TranscriptSheetRef>((_, ref) => {
     open: async (episodeId: string) => {
       setParsed(null);
       setUnavailable(false);
-      sheetRef.current?.present();
+      requestAnimationFrame(() => sheetRef.current?.present());
 
       if (transcriptCache.has(episodeId)) {
         setParsed(transcriptCache.get(episodeId)!);
