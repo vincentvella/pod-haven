@@ -8,25 +8,13 @@ export default function TabLayout() {
 
   return (
     <Tabs
-      initialRouteName="home"
+      initialRouteName="your-queue"
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme === "dark" ? "dark" : "light"].tint,
         headerShown: false,
       }}
     >
       <Tabs.Screen name="index" options={{ href: null }} />
-      <Tabs.Screen
-        name="home"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon
-              name={focused ? "home" : "home-outline"}
-              color={color}
-            />
-          ),
-        }}
-      />
       <Tabs.Screen
         name="your-queue"
         options={{
@@ -40,11 +28,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="history"
+        name="home"
         options={{
-          title: "History",
+          title: "Library",
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIcon name={focused ? "time" : "time-outline"} color={color} />
+            <TabBarIcon
+              name={focused ? "library" : "library-outline"}
+              color={color}
+            />
           ),
         }}
       />
@@ -53,6 +44,15 @@ export default function TabLayout() {
         options={{
           title: "Search",
           tabBarIcon: ({ color }) => <TabBarIcon name="search" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: "History",
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIcon name={focused ? "time" : "time-outline"} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
