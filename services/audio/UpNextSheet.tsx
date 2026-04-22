@@ -34,7 +34,7 @@ const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
   const queue = useQueue();
 
   useImperativeHandle(ref, () => ({
-    open: () => sheetRef.current?.present(),
+    open: () => { requestAnimationFrame(() => sheetRef.current?.present()); },
     close: () => sheetRef.current?.dismiss(),
   }));
 

@@ -24,9 +24,13 @@ import ShowNotesSheet, { ShowNotesSheetRef } from "./ShowNotesSheet";
 import BookmarksSheet, { BookmarksSheetRef } from "./BookmarksSheet";
 import ChaptersSheet, { ChaptersSheetRef } from "./ChaptersSheet";
 import TranscriptSheet, { TranscriptSheetRef } from "./TranscriptSheet";
+import { db } from "@/db/db";
+import { episodes as episodesTable } from "@/db/schema";
+import { eq } from "drizzle-orm";
 
 const PANEL_HEIGHT = 208;
-const HIDDEN = -(PANEL_HEIGHT + 20);
+const EXPANDED_EXTRA = 84;
+const HIDDEN = -(PANEL_HEIGHT + EXPANDED_EXTRA + 20);
 
 const SLEEP_OPTIONS = [15, 30, 45, 60]; // minutes
 
@@ -93,6 +97,42 @@ export default function TrackPlayerStatusBar() {
   const transcriptRef = useRef<TranscriptSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
+
+  // Expanded state — shows chapters / notes / transcript / bookmarks row below the controls
+  const [expanded, setExpanded] = useState(false);
+  const expandProgress = useSharedValue(0);
+  useEffect(() => {
+    expandProgress.value = withSpring(expanded ? 1 : 0, { ...spring.enter });
+  }, [expanded]);
+
+  // Availability flags for the expanded info actions
+  const [hasChapters, setHasChapters] = useState(false);
+  const [hasTranscript, setHasTranscript] = useState(false);
+  const [hasNotes, setHasNotes] = useState(false);
+  useEffect(() => {
+    if (!currentTrack?.id) {
+      setHasChapters(false);
+      setHasTranscript(false);
+      setHasNotes(false);
+      return;
+    }
+    db
+      .select({
+        chaptersUrl: episodesTable.chaptersUrl,
+        transcriptUrl: episodesTable.transcriptUrl,
+        description: episodesTable.description,
+        content_encoded: episodesTable.content_encoded,
+      })
+      .from(episodesTable)
+      .where(eq(episodesTable.episodeId, currentTrack.id))
+      .then((rows) => {
+        const e = rows[0];
+        setHasChapters(!!e?.chaptersUrl);
+        setHasTranscript(!!e?.transcriptUrl);
+        setHasNotes(!!(e?.description || e?.content_encoded));
+      })
+      .catch(() => {});
+  }, [currentTrack?.id]);
 
   // Sleep timer — remaining seconds, null = off
   const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
@@ -186,6 +226,12 @@ export default function TrackPlayerStatusBar() {
 
   const animatedStyle = useAnimatedStyle(() => ({
     bottom: bottomPos.value,
+    height: PANEL_HEIGHT + expandProgress.value * EXPANDED_EXTRA,
+  }));
+
+  const expandedContentStyle = useAnimatedStyle(() => ({
+    opacity: expandProgress.value,
+    transform: [{ translateY: (1 - expandProgress.value) * -8 }],
   }));
 
   const skip = settings.skipInterval;
@@ -260,80 +306,87 @@ export default function TrackPlayerStatusBar() {
           </Pressable>
         </View>
 
-        {/* Bottom action row: chapters, notes, bookmarks, speed */}
+        {/* Bottom action row: speed + sleep (left), ellipsis expand (right) */}
         <View className="flex-row items-center justify-between px-4 mt-1">
-          <Pressable
-            onPress={cycleSpeed}
-            hitSlop={8}
-            className="bg-slate-700 rounded-lg px-2 py-1"
-          >
-            <Text className="text-white text-xs font-semibold">
-              {activeSpeed === 1 ? "1x" : `${activeSpeed}x`}
-            </Text>
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={cycleSpeed}
+              hitSlop={8}
+              className="bg-slate-700 rounded-lg px-2 py-1"
+            >
+              <Text className="text-white text-xs font-semibold">
+                {activeSpeed === 1 ? "1x" : `${activeSpeed}x`}
+              </Text>
+            </Pressable>
 
-          <View className="flex-row items-center gap-3">
-            {currentTrack?.id && (
-              <Pressable
-                hitSlop={10}
-                onPress={() => chaptersRef.current?.open(currentTrack.id!)}
-                className="bg-slate-700 rounded-lg px-2 py-1"
-              >
-                <TabBarIcon name="list-outline" color="#9ca3af" size={14} />
-              </Pressable>
-            )}
-            {currentTrack?.id && (
-              <Pressable
-                hitSlop={10}
-                onPress={() => showNotesRef.current?.open(currentTrack.id!)}
-                className="bg-slate-700 rounded-lg px-2 py-1"
-              >
-                <TabBarIcon name="document-text-outline" color="#9ca3af" size={14} />
-              </Pressable>
-            )}
-            {currentTrack?.id && (
-              <Pressable
-                hitSlop={10}
-                onPress={() => transcriptRef.current?.open(currentTrack.id!)}
-                className="bg-slate-700 rounded-lg px-2 py-1"
-              >
-                <TabBarIcon name="chatbubble-ellipses-outline" color="#9ca3af" size={14} />
-              </Pressable>
-            )}
-            {currentTrack?.id && (
-              <Pressable
-                hitSlop={10}
-                onPress={() => bookmarksRef.current?.open(
-                  currentTrack.id!,
-                  Number(currentTrack.headers?.id ?? 0),
-                )}
-                className="bg-slate-700 rounded-lg px-2 py-1"
-              >
-                <TabBarIcon name="bookmark-outline" color="#9ca3af" size={14} />
-              </Pressable>
-            )}
+            <Pressable
+              onPress={cycleSleepTimer}
+              onLongPress={onLongPressSleep}
+              hitSlop={8}
+              className={`flex-row items-center gap-1 rounded-lg px-2 py-1 ${sleepActive ? "bg-indigo-500/30" : "bg-slate-700"}`}
+            >
+              <TabBarIcon
+                name="moon"
+                color={sleepActive ? "#a5b4fc" : "#9ca3af"}
+                size={12}
+              />
+              {sleepActive && (
+                <Text className="text-indigo-300 text-xs font-semibold">
+                  {formatSleep(sleepRemaining!)}
+                </Text>
+              )}
+            </Pressable>
           </View>
+
+          <Pressable
+            onPress={() => setExpanded((v) => !v)}
+            hitSlop={10}
+            className={`rounded-lg px-2 py-1 ${expanded ? "bg-indigo-500/30" : "bg-slate-700"}`}
+          >
+            <TabBarIcon
+              name={expanded ? "chevron-down" : "ellipsis-horizontal"}
+              color={expanded ? "#a5b4fc" : "#9ca3af"}
+              size={14}
+            />
+          </Pressable>
         </View>
 
-        {/* Sleep timer badge */}
-        <Pressable
-          onPress={cycleSleepTimer}
-          onLongPress={onLongPressSleep}
-          hitSlop={8}
-          style={{ position: "absolute", bottom: 12, left: 16 }}
-          className={`flex-row items-center gap-1 rounded-lg px-2 py-1 ${sleepActive ? "bg-indigo-500/30" : "bg-slate-700"}`}
+        {/* Expanded info actions row — chapters / notes / transcript / bookmarks */}
+        <Animated.View
+          pointerEvents={expanded ? "auto" : "none"}
+          style={[
+            { marginTop: 12, paddingHorizontal: 12 },
+            expandedContentStyle,
+          ]}
         >
-          <TabBarIcon
-            name="moon"
-            color={sleepActive ? "#a5b4fc" : "#9ca3af"}
-            size={12}
-          />
-          {sleepActive && (
-            <Text className="text-indigo-300 text-xs font-semibold">
-              {formatSleep(sleepRemaining!)}
-            </Text>
-          )}
-        </Pressable>
+          <View className="flex-row justify-around">
+            {([
+              { key: "chapters", icon: "list-outline", label: "Chapters", enabled: hasChapters && !!currentTrack?.id, onPress: () => { if (currentTrack?.id) chaptersRef.current?.open(currentTrack.id); } },
+              { key: "notes", icon: "document-text-outline", label: "Notes", enabled: hasNotes && !!currentTrack?.id, onPress: () => { if (currentTrack?.id) showNotesRef.current?.open(currentTrack.id); } },
+              { key: "transcript", icon: "chatbubble-ellipses-outline", label: "Transcript", enabled: hasTranscript && !!currentTrack?.id, onPress: () => { if (currentTrack?.id) transcriptRef.current?.open(currentTrack.id); } },
+              { key: "bookmarks", icon: "bookmark-outline", label: "Bookmarks", enabled: !!currentTrack?.id && !!Number(currentTrack?.headers?.id ?? 0), onPress: () => {
+                if (!currentTrack?.id) return;
+                const dbId = Number(currentTrack.headers?.id ?? 0);
+                if (!dbId) return;
+                bookmarksRef.current?.open(currentTrack.id, dbId);
+              } },
+            ] as const).map((item) => (
+              <Pressable
+                key={item.key}
+                onPress={item.onPress}
+                disabled={!item.enabled}
+                className={`items-center gap-1 py-1 ${item.enabled ? "" : "opacity-40"}`}
+                hitSlop={6}
+              >
+                <View className="w-10 h-10 rounded-full bg-slate-700 items-center justify-center">
+                  <TabBarIcon name={item.icon as any} color="#cbd5e1" size={18} />
+                </View>
+                <Text className="text-gray-400 text-[10px]">{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Animated.View>
+
       </Animated.View>
     </GestureDetector>
     </>

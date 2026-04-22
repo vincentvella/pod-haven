@@ -5,7 +5,7 @@ import { Pressable } from "@/components/Pressable";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import {
   BottomSheetModal,
-  BottomSheetFlatList,
+  BottomSheetScrollView,
   BottomSheetBackdrop,
 } from "@gorhom/bottom-sheet";
 import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
@@ -31,6 +31,7 @@ function BookmarksList({ episodeId, episodeDbId }: { episodeId: string; episodeD
   const { bottom } = useSafeAreaInsets();
 
   const onAdd = async () => {
+    if (!episodeId || !episodeDbId) return;
     const position = await TrackPlayer.getPosition();
     Alert.prompt(
       "Add Bookmark",
@@ -44,47 +45,48 @@ function BookmarksList({ episodeId, episodeDbId }: { episodeId: string; episodeD
     );
   };
 
+  const list = episodeId ? items : [];
+
   return (
-    <BottomSheetFlatList
-      data={items}
-      keyExtractor={(item) => String(item.id)}
+    <BottomSheetScrollView
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24 }}
-      ListHeaderComponent={
-        <View className="flex-row items-center justify-between py-3 mb-1">
-          <Text type="heading">Bookmarks</Text>
-          <Pressable
-            onPress={onAdd}
-            className="flex-row items-center gap-1.5 bg-green-500 rounded-full px-3 py-1.5"
-          >
-            <TabBarIcon name="add" color="black" size={16} />
-            <Text className="text-black font-semibold text-sm">Add</Text>
-          </Pressable>
-        </View>
-      }
-      ListEmptyComponent={
-        <Text type="subtitle" className="mt-2">No bookmarks yet. Tap Add to save your current position.</Text>
-      }
-      ItemSeparatorComponent={() => <View className="h-2" />}
-      renderItem={({ item }) => (
+    >
+      <View className="flex-row items-center justify-between py-3 mb-1">
+        <Text type="heading">Bookmarks</Text>
         <Pressable
-          onPress={async () => {
-            await TrackPlayer.seekTo(item.position);
-          }}
-          className="flex-row items-center bg-slate-800 rounded-2xl px-4 py-3 gap-3"
+          onPress={onAdd}
+          disabled={!episodeId || !episodeDbId}
+          className={`flex-row items-center gap-1.5 bg-green-500 rounded-full px-3 py-1.5 ${(!episodeId || !episodeDbId) ? "opacity-40" : ""}`}
         >
-          <View className="w-10 h-10 rounded-full bg-slate-700 items-center justify-center">
-            <TabBarIcon name="bookmark" color="#22c55e" size={18} />
-          </View>
-          <View className="flex-1">
-            <Text type="title">{formatTime(item.position)}</Text>
-            {item.label && <Text type="subtitle" numberOfLines={1}>{item.label}</Text>}
-          </View>
-          <Pressable hitSlop={12} onPress={() => deleteBookmark(item.id)}>
-            <TabBarIcon name="trash-outline" color="#6b7280" size={18} />
-          </Pressable>
+          <TabBarIcon name="add" color="black" size={16} />
+          <Text className="text-black font-semibold text-sm">Add</Text>
         </Pressable>
+      </View>
+      {list.length === 0 ? (
+        <Text type="subtitle" className="mt-2">No bookmarks yet. Tap Add to save your current position.</Text>
+      ) : (
+        list.map((item, idx) => (
+          <View key={item.id}>
+            {idx > 0 && <View className="h-2" />}
+            <Pressable
+              onPress={async () => { await TrackPlayer.seekTo(item.position); }}
+              className="flex-row items-center bg-slate-800 rounded-2xl px-4 py-3 gap-3"
+            >
+              <View className="w-10 h-10 rounded-full bg-slate-700 items-center justify-center">
+                <TabBarIcon name="bookmark" color="#22c55e" size={18} />
+              </View>
+              <View className="flex-1">
+                <Text type="title">{formatTime(item.position)}</Text>
+                {item.label && <Text type="subtitle" numberOfLines={1}>{item.label}</Text>}
+              </View>
+              <Pressable hitSlop={12} onPress={() => deleteBookmark(item.id)}>
+                <TabBarIcon name="trash-outline" color="#6b7280" size={18} />
+              </Pressable>
+            </Pressable>
+          </View>
+        ))
       )}
-    />
+    </BottomSheetScrollView>
   );
 }
 
@@ -97,7 +99,10 @@ const BookmarksSheet = forwardRef<BookmarksSheetRef>((_, ref) => {
     open: (eid, dbId) => {
       setEpisodeId(eid);
       setEpisodeDbId(dbId);
-      sheetRef.current?.present();
+      // Defer present() to the next frame so the BottomSheetModal's internal
+      // refs are ready; calling synchronously after setState can hit
+      // "Cannot read property '__internalInstanceHandle' of null".
+      requestAnimationFrame(() => sheetRef.current?.present());
     },
   }));
 
@@ -118,9 +123,7 @@ const BookmarksSheet = forwardRef<BookmarksSheetRef>((_, ref) => {
       handleIndicatorStyle={{ backgroundColor: "#475569" }}
       animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
     >
-      {episodeId ? (
-        <BookmarksList episodeId={episodeId} episodeDbId={episodeDbId} />
-      ) : null}
+      <BookmarksList episodeId={episodeId} episodeDbId={episodeDbId} />
     </BottomSheetModal>
   );
 });

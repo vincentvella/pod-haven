@@ -96,7 +96,7 @@ const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
     open: async (episodeId: string) => {
       setChapters([]);
       setUnavailable(false);
-      sheetRef.current?.present();
+      requestAnimationFrame(() => sheetRef.current?.present());
 
       if (chaptersCache.has(episodeId)) {
         setChapters(chaptersCache.get(episodeId)!);
@@ -146,20 +146,27 @@ const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
       handleIndicatorStyle={{ backgroundColor: "#475569" }}
       animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
     >
+      <ChaptersList chapters={chapters} />
       {loading ? (
-        <View className="items-center py-12">
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          className="items-center justify-center"
+        >
           <ActivityIndicator color="white" />
         </View>
-      ) : unavailable ? (
-        <View className="px-6 py-12 items-center gap-2">
-          <Text type="heading">Chapters</Text>
-          <Text type="subtitle" className="text-center mt-2">
+      ) : null}
+      {unavailable ? (
+        <View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 60, left: 0, right: 0 }}
+          className="px-6 items-center gap-2"
+        >
+          <Text type="subtitle" className="text-center">
             This episode doesn't include chapter markers.
           </Text>
         </View>
-      ) : (
-        <ChaptersList chapters={chapters} />
-      )}
+      ) : null}
     </BottomSheetModal>
   );
 });

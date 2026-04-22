@@ -33,6 +33,12 @@ LogBox.ignoreLogs([
   // Objective-C bridge; we don't use them so the warning is noise.
   "can not be found in the Objective-C definition of the TrackPlayerModule",
   "InteractionManager has been deprecated",
+  // @gorhom/bottom-sheet v5 fires this per-frame while an unpresented sheet's
+  // BottomSheetFlatList/ScrollView has an uninitialized animated scroll ref.
+  // Harmless but fills the console.
+  'Tried to dispatch command "scrollTo" with an uninitialized ref',
+  // @gorhom/bottom-sheet v5 also warns while re-attaching scroll handles.
+  "Couldn't find the scrollable node handle id",
 ]);
 
 function DrizzleStudio() {
