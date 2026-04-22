@@ -57,7 +57,8 @@ function ratio(n: number, d: number) {
 function AudioSeeker() {
   const progress = useProgress(500);
   const { width } = useWindowDimensions();
-  const scrubberWidth = width - 32;
+  // panel sits inset 8pt on each side, then px-4 inside gives 16pt more per side.
+  const scrubberWidth = width - 48;
 
   return (
     <View className="px-4 gap-1">
@@ -297,9 +298,9 @@ export default function TrackPlayerStatusBar() {
 
         <AudioSeeker />
 
-        <View className="flex-row justify-center items-center gap-8 mt-1">
+        <View className="flex-row justify-center items-start gap-8 mt-1">
           <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(-skip)}>
-            <View className="items-center gap-0.5">
+            <View className="items-center gap-0.5" style={{ marginTop: 8 }}>
               <TabBarIcon name="play-back-circle" color="#9ca3af" size={40} />
               <Text type="subtitle" className="text-xs">{skip}s</Text>
             </View>
@@ -319,7 +320,7 @@ export default function TrackPlayerStatusBar() {
           </Pressable>
 
           <Pressable activeScale={0.85} onPress={() => TrackPlayer.seekBy(skip)}>
-            <View className="items-center gap-0.5">
+            <View className="items-center gap-0.5" style={{ marginTop: 8 }}>
               <TabBarIcon name="play-forward-circle" color="#9ca3af" size={40} />
               <Text type="subtitle" className="text-xs">{skip}s</Text>
             </View>
