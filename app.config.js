@@ -31,6 +31,7 @@ export default {
       bundleIdentifier: bundleId,
       infoPlist: {
         UIBackgroundModes: ["audio"],
+        ITSAppUsesNonExemptEncryption: false,
       },
     },
     android: {
