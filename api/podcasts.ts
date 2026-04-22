@@ -32,7 +32,7 @@ function toEpisodeRow(item: RssItem, podcastId: number): Omit<Episode, "id"> {
     category: item.category,
     content: null,
     enclosures: item.enclosures,
-    content_encoded: null,
+    content_encoded: item.content_encoded,
     itunes_duration: item.itunes_duration,
     itunes_episode_type: item.itunes_episode_type,
     media: null,

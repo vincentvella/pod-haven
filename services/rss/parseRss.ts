@@ -2,6 +2,7 @@ export interface RssItem {
   id: string | null;
   title: string | null;
   description: string | null;
+  content_encoded: string | null;
   link: string | null;
   published: number | null;
   created: number | null;
@@ -80,6 +81,7 @@ function parseItem(itemXml: string): RssItem {
     id: getTagContent(itemXml, "guid"),
     title: getTagContent(itemXml, "title"),
     description: getTagContent(itemXml, "description"),
+    content_encoded: getTagContent(itemXml, "content:encoded"),
     link: getTagContent(itemXml, "link"),
     published: created,
     created,

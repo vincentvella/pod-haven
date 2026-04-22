@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState, useEffect, useCallback } from "react";
-import { View } from "react-native";
+import { forwardRef, useImperativeHandle, useRef, useState, useCallback } from "react";
+import { View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/Text";
 import {
   BottomSheetModal,
@@ -11,30 +11,68 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db } from "@/db/db";
 import { episodes } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { stripHtml } from "@/utils/html";
 import * as WebBrowser from "expo-web-browser";
-import { Pressable } from "@/components/Pressable";
+import RenderHtml, { type MixedStyleDeclaration } from "react-native-render-html";
+import TrackPlayer from "react-native-track-player";
+
+// Parse timestamp anchors like #t=MM:SS, #t=HH:MM:SS, or #t=SS into seconds.
+// URI normalization may have munged "#t=00:57" into something with slashes
+// or percent-escaping, so match the "t=..." fragment anywhere.
+function parseTimestampHref(href: string): number | null {
+  const decoded = decodeURIComponent(href);
+  const m = decoded.match(/(?:^|[#&?])t=(\d{1,2}(?::\d{2}){0,2})(?:$|&)/);
+  if (!m) return null;
+  const parts = m[1].split(":").map(Number);
+  if (parts.some(isNaN)) return null;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return parts[0];
+}
 
 export type ShowNotesSheetRef = { open: (episodeId: string) => void };
 
-function extractLinks(html: string): { url: string; text: string }[] {
-  const re = /<a[^>]+href="([^"]+)"[^>]*>([^<]*)<\/a>/gi;
-  const links: { url: string; text: string }[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) !== null) {
-    const url = m[1];
-    const text = m[2].trim();
-    if (url.startsWith("http") && text) links.push({ url, text });
-  }
-  return links;
-}
+const baseStyle: MixedStyleDeclaration = {
+  color: "#d1d5db",
+  fontSize: 14,
+  lineHeight: 22,
+};
+
+const tagsStyles: Record<string, MixedStyleDeclaration> = {
+  a: { color: "#a5b4fc", textDecorationLine: "underline" },
+  p: { marginTop: 0, marginBottom: 10 },
+  ul: { marginTop: 0, marginBottom: 10, paddingLeft: 0 },
+  ol: { marginTop: 0, marginBottom: 10, paddingLeft: 0 },
+  li: { marginBottom: 4 },
+  h1: { color: "#fff", fontSize: 20, fontWeight: "700", marginTop: 12, marginBottom: 6 },
+  h2: { color: "#fff", fontSize: 18, fontWeight: "700", marginTop: 12, marginBottom: 6 },
+  h3: { color: "#fff", fontSize: 16, fontWeight: "600", marginTop: 10, marginBottom: 4 },
+  strong: { color: "#fff" },
+  b: { color: "#fff" },
+  em: { fontStyle: "italic" },
+  i: { fontStyle: "italic" },
+  code: { color: "#f5d0fe", fontFamily: "Courier", fontSize: 13 },
+  blockquote: { color: "#9ca3af", fontStyle: "italic", paddingLeft: 10, borderLeftColor: "#334155", borderLeftWidth: 3, marginVertical: 8 },
+};
+
+const renderersProps = {
+  a: {
+    onPress: (_event: unknown, href: string) => {
+      const ts = parseTimestampHref(href);
+      if (ts !== null) {
+        TrackPlayer.seekTo(ts).catch(() => {});
+        return;
+      }
+      if (href.startsWith("http")) WebBrowser.openBrowserAsync(href).catch(() => {});
+    },
+  },
+};
 
 const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
   const sheetRef = useRef<BottomSheetModal>(null);
   const { bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [title, setTitle] = useState("");
-  const [notes, setNotes] = useState("");
-  const [links, setLinks] = useState<{ url: string; text: string }[]>([]);
+  const [html, setHtml] = useState("");
 
   useImperativeHandle(ref, () => ({
     open: async (episodeId: string) => {
@@ -48,12 +86,10 @@ const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
         .where(eq(episodes.episodeId, episodeId));
 
       if (episode) {
-        const html = episode.content_encoded ?? episode.description ?? "";
         setTitle(episode.title ?? "Show Notes");
-        setNotes(stripHtml(html).replace(/\n{3,}/g, "\n\n").trim());
-        setLinks(extractLinks(html));
+        setHtml(episode.content_encoded ?? episode.description ?? "");
       }
-      sheetRef.current?.present();
+      requestAnimationFrame(() => sheetRef.current?.present());
     },
   }));
 
@@ -63,6 +99,8 @@ const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
     ),
     [],
   );
+
+  const contentWidth = width - 32;
 
   return (
     <BottomSheetModal
@@ -78,29 +116,20 @@ const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 32 }}
       >
         <View className="py-3 mb-2">
-          <Text type="heading" numberOfLines={2}>{title}</Text>
+          <Text type="heading" numberOfLines={3}>{title}</Text>
         </View>
 
-        {notes ? (
-          <Text type="body" className="leading-6">{notes}</Text>
+        {html ? (
+          <RenderHtml
+            contentWidth={contentWidth}
+            source={{ html }}
+            baseStyle={baseStyle}
+            tagsStyles={tagsStyles}
+            renderersProps={renderersProps}
+            defaultTextProps={{ selectable: true }}
+          />
         ) : (
           <Text type="subtitle">No show notes available.</Text>
-        )}
-
-        {links.length > 0 && (
-          <View className="mt-6 gap-2">
-            <Text type="subtitle" className="uppercase text-xs tracking-widest mb-1">Links</Text>
-            {links.map((link, i) => (
-              <Pressable
-                key={i}
-                onPress={() => WebBrowser.openBrowserAsync(link.url)}
-                className="bg-slate-800 rounded-xl px-4 py-3"
-              >
-                <Text className="text-green-400 text-sm" numberOfLines={1}>{link.text}</Text>
-                <Text type="subtitle" className="text-xs mt-0.5" numberOfLines={1}>{link.url}</Text>
-              </Pressable>
-            ))}
-          </View>
         )}
       </BottomSheetScrollView>
     </BottomSheetModal>
