@@ -50,7 +50,10 @@
 43. ~~iOS Now Playing widget~~ — built with `expo-widgets`; small + medium families; updates on track/playing changes; artwork via a local `group-storage` native module that downscales to 180pt JPEG and writes to the app group container
 44. ~~Now Playing Live Activity~~ — lock screen banner + Dynamic Island (compact/minimal/expanded); interactive play/pause, skip-back 15s, skip-forward 30s, next-track buttons routed to `TrackPlayer` via `addUserInteractionListener`
 45. ~~Player card restructure~~ — ellipsis expander reveals Chapters / Notes / Transcript / Bookmarks; sleep timer moved inline with speed pill; info buttons disable when content is unavailable
-46. ~~Transcript + notes linkification~~ — URL substrings in transcript and show-notes bodies become tappable indigo links; transcript segments are pressable to seek to their timestamp
+46. ~~Transcript + notes linkification~~ — URL substrings in transcript become tappable indigo links; transcript segments are pressable to seek to their timestamp
+47. ~~Show notes HTML rendering~~ — swapped the regex linkify approach for `react-native-render-html` so anchors, lists, and headings render natively; also pulled `<content:encoded>` into the RSS parser so full notes (not just the teaser) are stored
+48. ~~Tap-to-seek on show-note timestamps~~ — `#t=MM:SS` anchors in Syntax-style show notes route through `TrackPlayer.seekTo()` instead of the browser
+49. ~~Global bookmarks view~~ — segmented Listened / Bookmarks control on the History tab; bookmarks show episode + podcast context and tap plays from the saved position
 
 ---
 
@@ -58,6 +61,6 @@
 
 ### Native extensions (deferred)
 - [ ] **Trim silence** — dynamically skip silent gaps during playback (requires native audio processing)
-- [ ] **Volume normalization** — level out loud/quiet episodes automatically (requires native audio processing)
+- [ ] **Volume normalization** — level out loud/quiet episodes automatically (requires native audio processing). JS-only is limited to attenuation via `TrackPlayer.setVolume()` since RN has no AudioContext/PCM access, so a user-driven per-podcast volume trim is the only realistic stopgap; deferring until we can do real DSP with `AVAudioEngine` + ExoPlayer audio processors.
 - [ ] **Android Auto** — native `MediaBrowserServiceCompat` service required
 - [ ] **Android widget** — Now Playing widget (requires native AppWidgetProvider; expo-widgets is iOS-only)
