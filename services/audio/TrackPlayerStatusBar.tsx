@@ -24,6 +24,7 @@ import ShowNotesSheet, { ShowNotesSheetRef } from "./ShowNotesSheet";
 import BookmarksSheet, { BookmarksSheetRef } from "./BookmarksSheet";
 import ChaptersSheet, { ChaptersSheetRef } from "./ChaptersSheet";
 import TranscriptSheet, { TranscriptSheetRef } from "./TranscriptSheet";
+import SleepTimerSheet, { SleepTimerSheetRef, SleepMode } from "./SleepTimerSheet";
 import { db } from "@/db/db";
 import { episodes as episodesTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -95,6 +96,7 @@ export default function TrackPlayerStatusBar() {
   const bookmarksRef = useRef<BookmarksSheetRef>(null);
   const chaptersRef = useRef<ChaptersSheetRef>(null);
   const transcriptRef = useRef<TranscriptSheetRef>(null);
+  const sleepTimerSheetRef = useRef<SleepTimerSheetRef>(null);
   const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
@@ -134,9 +136,11 @@ export default function TrackPlayerStatusBar() {
       .catch(() => {});
   }, [currentTrack?.id]);
 
-  // Sleep timer — remaining seconds, null = off
+  // Sleep timer — either a countdown in seconds or "end of episode" mode
+  const [sleepMode, setSleepMode] = useState<SleepMode>(null);
   const [sleepRemaining, setSleepRemaining] = useState<number | null>(null);
   const sleepIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sleepAtEndTrackIdRef = useRef<string | null>(null);
 
   const clearSleepTimer = () => {
     if (sleepIntervalRef.current) {
@@ -144,10 +148,13 @@ export default function TrackPlayerStatusBar() {
       sleepIntervalRef.current = null;
     }
     setSleepRemaining(null);
+    setSleepMode(null);
+    sleepAtEndTrackIdRef.current = null;
   };
 
   const startSleepTimer = (minutes: number) => {
     clearSleepTimer();
+    setSleepMode("timer");
     setSleepRemaining(minutes * 60);
     sleepIntervalRef.current = setInterval(() => {
       setSleepRemaining((prev) => {
@@ -155,6 +162,7 @@ export default function TrackPlayerStatusBar() {
           clearInterval(sleepIntervalRef.current!);
           sleepIntervalRef.current = null;
           TrackPlayer.pause();
+          setSleepMode(null);
           return null;
         }
         return prev - 1;
@@ -162,20 +170,24 @@ export default function TrackPlayerStatusBar() {
     }, 1000);
   };
 
-  const cycleSleepTimer = () => {
-    if (sleepRemaining !== null) {
-      clearSleepTimer();
-      return;
-    }
-    startSleepTimer(SLEEP_OPTIONS[0]);
+  const startSleepAtEndOfEpisode = () => {
+    clearSleepTimer();
+    setSleepMode("endOfEpisode");
+    sleepAtEndTrackIdRef.current = currentTrack?.id ?? null;
   };
 
-  const onLongPressSleep = () => {
-    if (sleepRemaining === null) return;
-    const currentMinutes = Math.ceil(sleepRemaining / 60);
-    const idx = SLEEP_OPTIONS.indexOf(currentMinutes);
-    const next = SLEEP_OPTIONS[(idx + 1) % SLEEP_OPTIONS.length];
-    startSleepTimer(next);
+  // Pause when the active track changes away from the one we locked in.
+  useEffect(() => {
+    if (sleepMode !== "endOfEpisode") return;
+    if (!sleepAtEndTrackIdRef.current) return;
+    if (currentTrack?.id && currentTrack.id !== sleepAtEndTrackIdRef.current) {
+      TrackPlayer.pause();
+      clearSleepTimer();
+    }
+  }, [currentTrack?.id, sleepMode]);
+
+  const openSleepPicker = () => {
+    sleepTimerSheetRef.current?.open({ mode: sleepMode, remainingSeconds: sleepRemaining });
   };
 
   useEffect(() => {
@@ -235,7 +247,7 @@ export default function TrackPlayerStatusBar() {
   }));
 
   const skip = settings.skipInterval;
-  const sleepActive = sleepRemaining !== null;
+  const sleepActive = sleepMode !== null;
 
   return (
     <>
@@ -244,6 +256,14 @@ export default function TrackPlayerStatusBar() {
     <BookmarksSheet ref={bookmarksRef} />
     <ChaptersSheet ref={chaptersRef} />
     <TranscriptSheet ref={transcriptRef} />
+    <SleepTimerSheet
+      ref={sleepTimerSheetRef}
+      onSelect={(sel) => {
+        if (sel.kind === "off") clearSleepTimer();
+        else if (sel.kind === "timer") startSleepTimer(sel.minutes);
+        else if (sel.kind === "endOfEpisode") startSleepAtEndOfEpisode();
+      }}
+    />
     <GestureDetector gesture={pan}>
       <Animated.View
         style={[
@@ -320,8 +340,7 @@ export default function TrackPlayerStatusBar() {
             </Pressable>
 
             <Pressable
-              onPress={cycleSleepTimer}
-              onLongPress={onLongPressSleep}
+              onPress={openSleepPicker}
               hitSlop={8}
               className={`flex-row items-center gap-1 rounded-lg px-2 py-1 ${sleepActive ? "bg-indigo-500/30" : "bg-slate-700"}`}
             >
@@ -330,10 +349,13 @@ export default function TrackPlayerStatusBar() {
                 color={sleepActive ? "#a5b4fc" : "#9ca3af"}
                 size={12}
               />
-              {sleepActive && (
+              {sleepMode === "timer" && sleepRemaining !== null && (
                 <Text className="text-indigo-300 text-xs font-semibold">
-                  {formatSleep(sleepRemaining!)}
+                  {formatSleep(sleepRemaining)}
                 </Text>
+              )}
+              {sleepMode === "endOfEpisode" && (
+                <Text className="text-indigo-300 text-xs font-semibold">End</Text>
               )}
             </Pressable>
           </View>

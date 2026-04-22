@@ -34,15 +34,18 @@ function NowPlayingActivity(
   const isPlaying = !!props.isPlaying;
   const artworkPath = props.artworkPath;
   const playIcon = isPlaying ? "pause.fill" : "play.fill";
-  const controlColor = "#f8fafc";
+  // Match the app's accent: green-500 primary CTA for play/pause,
+  // indigo-300 (same as Notify pill + active sleep timer) for transport.
+  const primaryColor = "#22c55e";
+  const controlColor = "#a5b4fc";
 
   // Centered icon button: Image child inside a square frame
-  const btn = (target: string, icon: string, size: number, pad: number = 14) => (
+  const btn = (target: string, icon: string, size: number, pad: number = 14, color: string = controlColor) => (
     <Button target={target}>
       <Image
         systemName={icon}
         size={size}
-        color={controlColor}
+        color={color}
         modifiers={[frame({ width: size + pad, height: size + pad, alignment: "center" })]}
       />
     </Button>
@@ -51,7 +54,7 @@ function NowPlayingActivity(
   const controls = (
     <HStack spacing={18} alignment="center">
       {btn("skipBack", "gobackward.15", 20)}
-      {btn("playPause", playIcon, 26)}
+      {btn("playPause", playIcon, 26, 14, primaryColor)}
       {btn("skipForward", "goforward.30", 20)}
       {btn("nextTrack", "forward.end.fill", 18)}
     </HStack>
@@ -60,7 +63,7 @@ function NowPlayingActivity(
   const compactControls = (
     <HStack spacing={10} alignment="center">
       {btn("skipBack", "gobackward.15", 16, 8)}
-      {btn("playPause", playIcon, 20, 8)}
+      {btn("playPause", playIcon, 20, 8, primaryColor)}
       {btn("skipForward", "goforward.30", 16, 8)}
       {btn("nextTrack", "forward.end.fill", 14, 8)}
     </HStack>
