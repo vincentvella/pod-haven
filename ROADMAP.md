@@ -47,6 +47,10 @@
 40. ~~Episode queue ordering~~ — newest/oldest first toggle in queue header; persisted setting
 41. ~~Transcript support~~ — parses `podcast:transcript` RSS namespace (JSON segments / SRT / VTT / plain); player sheet with active-segment highlighting
 42. ~~Podcast folders~~ — optional `folder` column; horizontal chip filter on home; assign/create/remove from podcast detail
+43. ~~iOS Now Playing widget~~ — built with `expo-widgets`; small + medium families; updates on track/playing changes; artwork via a local `group-storage` native module that downscales to 180pt JPEG and writes to the app group container
+44. ~~Now Playing Live Activity~~ — lock screen banner + Dynamic Island (compact/minimal/expanded); interactive play/pause, skip-back 15s, skip-forward 30s, next-track buttons routed to `TrackPlayer` via `addUserInteractionListener`
+45. ~~Player card restructure~~ — ellipsis expander reveals Chapters / Notes / Transcript / Bookmarks; sleep timer moved inline with speed pill; info buttons disable when content is unavailable
+46. ~~Transcript + notes linkification~~ — URL substrings in transcript and show-notes bodies become tappable indigo links; transcript segments are pressable to seek to their timestamp
 
 ---
 
@@ -56,4 +60,4 @@
 - [ ] **Trim silence** — dynamically skip silent gaps during playback (requires native audio processing)
 - [ ] **Volume normalization** — level out loud/quiet episodes automatically (requires native audio processing)
 - [ ] **Android Auto** — native `MediaBrowserServiceCompat` service required
-- [ ] **Home screen / lock screen widget** — Now Playing widget (requires native extension)
+- [ ] **Android widget** — Now Playing widget (requires native AppWidgetProvider; expo-widgets is iOS-only)

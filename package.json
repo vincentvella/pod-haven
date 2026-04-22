@@ -46,6 +46,7 @@
     "expo-updates": "~55.0.20",
     "expo-video": "~55.0.15",
     "expo-web-browser": "~55.0.14",
+    "expo-widgets": "^55.0.14",
     "nativewind": "^4.0.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",

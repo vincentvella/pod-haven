@@ -18,6 +18,8 @@ import { db, expoDb } from "@/db/db";
 import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
 import { ActionSheetProvider } from "@/context/ActionSheetContext";
 import { requestNotificationPermission } from "@/services/notifications/episodeNotifications";
+import { useNowPlayingWidget } from "@/services/audio/useNowPlayingWidget";
+import { useNowPlayingActivity } from "@/services/audio/useNowPlayingActivity";
 
 import "react-native-reanimated";
 import "../global.css";
@@ -48,6 +50,8 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const { success, error } = useMigrations(db, migrations);
   const initializedTrackPlayer = useSetupTrackPlayer();
+  useNowPlayingWidget();
+  useNowPlayingActivity();
   useEffect(() => {
     if (error) {
       console.error(error);
@@ -83,10 +87,6 @@ export default function RootLayout() {
 
                 headerTintColor: "#fff",
               }}
-            />
-            <Stack.Screen
-              name="podcast/[id]/settings"
-              options={{ title: "", presentation: "modal", headerBackTitle: "" }}
             />
             <Stack.Screen name="+not-found" />
           </Stack>

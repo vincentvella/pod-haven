@@ -31,20 +31,6 @@ export default {
       bundleIdentifier: bundleId,
       infoPlist: {
         UIBackgroundModes: ["audio"],
-        // CarPlay scene registration — also requires com.apple.developer.carplay-audio
-        // entitlement added in Xcode > Signing & Capabilities
-        UIApplicationSceneManifest: {
-          UIApplicationSupportsMultipleScenes: true,
-          UISceneConfigurations: {
-            CPTemplateApplicationSceneSessionRoleApplication: [
-              {
-                UISceneClassName: "CPTemplateApplicationScene",
-                UISceneConfigurationName: "CarPlay Configuration",
-                UISceneDelegateClassName: "$(PRODUCT_MODULE_NAME).CarSceneDelegate",
-              },
-            ],
-          },
-        },
       },
     },
     android: {
@@ -71,6 +57,21 @@ export default {
       "expo-font",
       "expo-image",
       "expo-web-browser",
+      [
+        "expo-widgets",
+        {
+          bundleIdentifier: `${bundleId}.widgets`,
+          groupIdentifier: `group.${bundleId}`,
+          widgets: [
+            {
+              name: "NowPlayingWidget",
+              displayName: "Now Playing",
+              description: "Shows the currently playing episode",
+              supportedFamilies: ["systemSmall", "systemMedium"],
+            },
+          ],
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,
