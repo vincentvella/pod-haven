@@ -4,6 +4,6 @@
   "compatibility_date": "2026-12-01",
   "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
-  // The real sign-in address goes here before the first deploy
-  "vars": { "ISSUER": "https://clerk.example.com" }
+  "routes": [{ "pattern": "sync.podpocket.vellapps.com", "custom_domain": true }],
+  "vars": { "ISSUER": "https://clerk.podpocket.vellapps.com" }
 }
