@@ -7,7 +7,6 @@ export type AppSettings = {
   playbackSpeed: number;
   skipInterval: number;
   autoAdvance: boolean;
-  episodesPerPodcast: number;
   queueOrder: "newest" | "oldest";
 };
 
@@ -15,7 +14,6 @@ const DEFAULTS: AppSettings = {
   playbackSpeed: 1,
   skipInterval: 15,
   autoAdvance: true,
-  episodesPerPodcast: 50,
   queueOrder: "newest",
 };
 

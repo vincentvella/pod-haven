@@ -11,7 +11,7 @@ import { useEffect } from "react";
 import migrations from "../drizzle/migrations";
 import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
-import { useColorScheme } from "@/services/theme/useColorScheme";
+import { useColors } from "@/services/theme/useColors";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { db, expoDb } from "@/db/db";
@@ -23,7 +23,7 @@ import { useNowPlayingWidget } from "@/services/audio/useNowPlayingWidget";
 
 import "react-native-reanimated";
 import "../global.css";
-import { AppState, LogBox, Text, View } from "react-native";
+import { AppState, LogBox, Text, useColorScheme, View } from "react-native";
 
 LogBox.ignoreLogs([
   // react-native SafeAreaView is deprecated in favour of react-native-safe-area-context;
@@ -63,7 +63,12 @@ export default function RootLayout() {
     }
   }, [error]);
 
-  const colorScheme = useColorScheme();
+  const colors = useColors();
+  const base = useColorScheme() === "dark" ? DarkTheme : DefaultTheme;
+  const theme = {
+    ...base,
+    colors: { ...base.colors, primary: colors.moss, background: colors.page, card: colors.page, text: colors.ink, border: colors.line },
+  };
   const [loaded] = useFonts({});
 
   useEffect(() => {
@@ -82,15 +87,15 @@ export default function RootLayout() {
 
   if (error) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 12, backgroundColor: "#020617" }}>
-        <Text style={{ color: "#fff", fontSize: 20, fontWeight: "600" }}>
+      <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 12, backgroundColor: colors.page }}>
+        <Text style={{ color: colors.ink, fontSize: 20, fontWeight: "600" }}>
           Your library couldn't be opened
         </Text>
-        <Text style={{ color: "#cbd5e1", fontSize: 16 }}>
+        <Text style={{ color: colors.soft, fontSize: 16 }}>
           Your podcasts are still on this device. Close Pod Haven and open it again. Don't delete
           the app, because that would remove them.
         </Text>
-        <Text selectable style={{ color: "#94a3b8", fontSize: 13 }}>{error.message}</Text>
+        <Text selectable style={{ color: colors.faint, fontSize: 13 }}>{error.message}</Text>
       </View>
     );
   }
@@ -104,7 +109,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
       <ActionSheetProvider>
         {__DEV__ && <DrizzleStudio />}
-        <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+        <ThemeProvider value={theme}>
           <Stack>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
@@ -112,9 +117,11 @@ export default function RootLayout() {
               options={{
                 title: "",
                 headerBackButtonDisplayMode: "minimal",
-                headerTintColor: "#fff",
+                headerShadowVisible: false,
+                headerStyle: { backgroundColor: colors.page },
               }}
             />
+            <Stack.Screen name="player" options={{ presentation: "modal", headerShown: false }} />
             <Stack.Screen name="+not-found" />
           </Stack>
         </ThemeProvider>

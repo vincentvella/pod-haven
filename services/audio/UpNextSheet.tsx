@@ -1,17 +1,14 @@
 import { useCallback, useRef, forwardRef, useImperativeHandle, useState, useEffect } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/Text";
-import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
+import { IconButton } from "@/components/IconButton";
+import { Artwork } from "@/components/Artwork";
 import {
-  BottomSheetModal,
   BottomSheetFlatList,
-  BottomSheetBackdrop,
 } from "@gorhom/bottom-sheet";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { Sheet, type SheetRef } from "@/components/Sheet";
 import TrackPlayer, { Track, useActiveTrack, useTrackPlayerEvents, Event } from "react-native-track-player";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Image } from "@/components/Image";
 
 export type UpNextSheetRef = { open: () => void; close: () => void };
 
@@ -29,7 +26,7 @@ function useQueue() {
 }
 
 const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const sheetRef = useRef<SheetRef>(null);
   const { bottom } = useSafeAreaInsets();
   const currentTrack = useActiveTrack();
   const { queue, reload } = useQueue();
@@ -38,13 +35,6 @@ const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
     open: () => { reload(); requestAnimationFrame(() => sheetRef.current?.present()); },
     close: () => sheetRef.current?.dismiss(),
   }));
-
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.55} />
-    ),
-    [],
-  );
 
   const activeIndex = queue.findIndex((t) => t.id === currentTrack?.id);
   // Show items after the current track
@@ -69,55 +59,35 @@ const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
   };
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={["50%", "90%"]}
-      enablePanDownToClose
-      backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f172a" }}
-      handleIndicatorStyle={{ backgroundColor: "#475569" }}
-      animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
-    >
+    <Sheet ref={sheetRef} snapPoints={["50%", "90%"]}>
       <BottomSheetFlatList
         data={upNext}
         keyExtractor={(item) => item.id ?? ""}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24 }}
         ListHeaderComponent={
           <View className="py-3 mb-1">
-            <Text type="heading">Up Next</Text>
+            <Text type="heading">Up next</Text>
             {upNext.length === 0 && (
-              <Text type="subtitle" className="mt-2">Nothing queued after this episode.</Text>
+              <Text type="subtitle" className="mt-2">Nothing after this episode</Text>
             )}
           </View>
         }
-        ItemSeparatorComponent={() => <View className="h-2" />}
-        renderItem={({ item, index }) => (
-          <View className="flex-row items-center bg-slate-800 rounded-2xl px-3 py-3 gap-3">
-            <Image
-              source={item.artwork || null}
-              recyclingKey={item.id}
-              className="w-12 h-12 rounded-xl"
-              contentFit="cover"
-            />
+                renderItem={({ item, index }) => (
+          <View className="flex-row items-center py-2 gap-3">
+            <Artwork uri={item.artwork as string | undefined} size={48} recyclingKey={item.id} />
             <View className="flex-1">
-              <Text type="title" numberOfLines={1}>{item.title}</Text>
+              <Text type="title" numberOfLines={2}>{item.title}</Text>
               <Text type="subtitle" numberOfLines={1}>{item.artist}</Text>
             </View>
-            <View className="flex-row items-center gap-1">
-              <Pressable hitSlop={8} onPress={() => moveUp(item)} disabled={index === 0}>
-                <TabBarIcon name="chevron-up" color={index === 0 ? "#334155" : "#9ca3af"} size={20} />
-              </Pressable>
-              <Pressable hitSlop={8} onPress={() => moveDown(item)} disabled={index === upNext.length - 1}>
-                <TabBarIcon name="chevron-down" color={index === upNext.length - 1 ? "#334155" : "#9ca3af"} size={20} />
-              </Pressable>
-              <Pressable hitSlop={8} onPress={() => removeTrack(item)}>
-                <TabBarIcon name="close-circle" color="#6b7280" size={20} />
-              </Pressable>
+            <View className="flex-row">
+              <IconButton icon="chevron-up" label={`Move ${item.title} up`} disabled={index === 0} onPress={() => moveUp(item)} />
+              <IconButton icon="chevron-down" label={`Move ${item.title} down`} disabled={index === upNext.length - 1} onPress={() => moveDown(item)} />
+              <IconButton icon="close" label={`Remove ${item.title}`} onPress={() => removeTrack(item)} />
             </View>
           </View>
         )}
       />
-    </BottomSheetModal>
+    </Sheet>
   );
 });
 

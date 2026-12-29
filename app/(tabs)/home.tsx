@@ -1,133 +1,96 @@
-import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
-import { Text } from "@/components/Text";
-import { Pressable } from "@/components/Pressable";
-import { memo, useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
-import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
+import { FlashList } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRefresh } from "@/hooks/useRefresh";
+import { Artwork } from "@/components/Artwork";
+import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
+import { EmptyState } from "@/components/EmptyState";
+import { Pressable } from "@/components/Pressable";
+import { Text } from "@/components/Text";
 import { usePodcasts } from "@/db/hooks/podcasts";
-import { podcasts } from "@/db/schema";
-import PodcastCard from "@/components/PodcastCard";
+import { useRefresh } from "@/hooks/useRefresh";
+import { useColors } from "@/services/theme/useColors";
 
-type Podcast = typeof podcasts.$inferSelect;
+const ALL = "__all__";
+const NONE = "__none__";
+const PADDING = 12;
+const GAP = 8;
 
-const PodcastItem = memo(function PodcastItem({ item }: { item: Podcast }) {
-  return (
-    <PodcastCard
-      collectionName={item.collectionName}
-      artistName={item.artistName}
-      artworkUrl60={item.artworkUrl60}
-      artworkUrl600={item.artworkUrl600}
-      onPress={() => router.navigate(`/podcast/${item.id}`)}
-    />
-  );
-});
-
-const Separator = () => <View className="h-3" />;
-const keyExtractor = (item: Podcast) => String(item.id);
-
-const FOLDER_ALL = "__all__";
-const FOLDER_NONE = "__none__";
-
-export default function HomeScreen() {
+export default function LibraryScreen() {
   const { top } = useSafeAreaInsets();
-  const { data: savedPodcasts, updatedAt } = usePodcasts();
-  const loading = updatedAt === undefined;
+  const { width } = useWindowDimensions();
+  const colors = useColors();
+  const { data: podcasts, updatedAt } = usePodcasts();
   const { refresh, refreshing, failed } = useRefresh();
-  const [filter, setFilter] = useState<string>(FOLDER_ALL);
+  const [filter, setFilter] = useState(ALL);
 
-  const folders = useMemo(() => {
-    const set = new Set<string>();
-    savedPodcasts?.forEach((p) => p.folder && set.add(p.folder));
-    return Array.from(set).sort();
-  }, [savedPodcasts]);
-
-  const filtered = useMemo(() => {
-    if (!savedPodcasts) return [];
-    if (filter === FOLDER_ALL) return savedPodcasts;
-    if (filter === FOLDER_NONE) return savedPodcasts.filter((p) => !p.folder);
-    return savedPodcasts.filter((p) => p.folder === filter);
-  }, [savedPodcasts, filter]);
-
-  const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<Podcast>) => <PodcastItem item={item} />,
-    [],
+  const folders = useMemo(
+    () => [...new Set(podcasts.flatMap((p) => p.folder ?? []))].sort(),
+    [podcasts],
   );
+  // The chosen folder may have just lost its last podcast
+  const folder = filter === NONE || folders.includes(filter) ? filter : ALL;
+  const shown = podcasts.filter((p) => folder === ALL || (p.folder ?? NONE) === folder);
 
-  const FolderChip = ({ value, label }: { value: string; label: string }) => {
-    const active = filter === value;
-    return (
-      <Pressable
-        onPress={() => setFilter(value)}
-        className={`rounded-full px-3 py-1.5 ${active ? "bg-green-500" : "bg-slate-800"}`}
-      >
-        <Text className={`text-xs font-semibold ${active ? "text-black" : "text-gray-300"}`}>
-          {label}
-        </Text>
-      </Pressable>
-    );
-  };
+  const columns = Math.max(2, Math.floor(width / 190));
+  const size = Math.floor((width - PADDING * 2) / columns) - GAP;
 
   return (
-    <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
+    <View className="flex-1 bg-page" style={{ paddingTop: top }}>
       <FlashList
-        keyExtractor={keyExtractor}
-        data={filtered}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingHorizontal: 12 }}
+        maintainVisibleContentPosition={{ disabled: true }}
+        key={columns}
+        numColumns={columns}
+        keyExtractor={(item) => String(item.id)}
+        data={shown}
+        contentContainerStyle={{ paddingHorizontal: PADDING, paddingBottom: 24 }}
+        renderItem={({ item }) => (
+          <Pressable
+            onPress={() => router.navigate(`/podcast/${item.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={[item.collectionName, item.artistName].filter(Boolean).join(", ")}
+            style={{ width: size, marginHorizontal: GAP / 2, marginBottom: 20 }}
+          >
+            <Artwork uri={item.artworkUrl600 ?? item.artworkUrl60} size={size} recyclingKey={String(item.id)} />
+            <Text type="title" className="mt-2" numberOfLines={2}>{item.collectionName}</Text>
+            <Text type="subtitle" numberOfLines={1}>{item.artistName}</Text>
+          </Pressable>
+        )}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => { refresh(); }}
-            tintColor="#fff"
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={() => { refresh(); }} tintColor={colors.faint} />
         }
         ListHeaderComponent={
-          <View className="pt-4 pb-2 gap-3">
-            <Text type="heading">Your Library</Text>
+          <View className="pt-4 pb-4 px-1 gap-3">
+            <Text type="heading">Library</Text>
             {failed.length > 0 && !refreshing && (
               <Text type="subtitle">
-                Couldn't refresh {failed.map((p) => p.collectionName ?? p.feedUrl).join(", ")}.
+                Couldn't refresh {failed.map((p) => p.collectionName ?? p.feedUrl).join(", ")}
               </Text>
             )}
             {folders.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8 }}
-              >
-                <FolderChip value={FOLDER_ALL} label="All" />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                <Chip label="All" selected={folder === ALL} onPress={() => setFilter(ALL)} />
                 {folders.map((f) => (
-                  <FolderChip key={f} value={f} label={f} />
+                  <Chip key={f} label={f} selected={folder === f} onPress={() => setFilter(f)} />
                 ))}
-                <FolderChip value={FOLDER_NONE} label="Uncategorized" />
+                <Chip label="No folder" selected={folder === NONE} onPress={() => setFilter(NONE)} />
               </ScrollView>
             )}
           </View>
         }
-        ItemSeparatorComponent={Separator}
-        ListEmptyComponent={() =>
-          loading ? (
-            <ActivityIndicator className="mt-8" color="white" />
+        ListEmptyComponent={
+          updatedAt === undefined ? (
+            <ActivityIndicator className="mt-16" color={colors.faint} />
+          ) : podcasts.length === 0 ? (
+            <EmptyState title="Room for your first show" message="Podcasts you follow live here">
+              <Button label="Find a podcast" kind="primary" onPress={() => router.navigate("/(tabs)/search")} />
+            </EmptyState>
           ) : (
-            <View className="items-center mt-16 px-8 gap-4">
-              <Text type="heading" className="text-center">
-                Your library is empty
-              </Text>
-              <Text type="subtitle" className="text-center">
-                Search for a podcast to get started
-              </Text>
-              <Pressable
-                className="bg-green-500 rounded-full px-8 py-3 mt-2"
-                onPress={() => router.navigate("/(tabs)/search")}
-              >
-                <Text className="text-black font-semibold">Find Podcasts</Text>
-              </Pressable>
-            </View>
+            <EmptyState title="Every podcast is in a folder" />
           )
         }
-        ListFooterComponent={() => <View className="h-32" />}
       />
     </View>
   );

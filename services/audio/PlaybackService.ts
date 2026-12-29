@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import TrackPlayer, { Event, Track } from "react-native-track-player";
 import { getResumePosition, markEpisodeAsListened, saveEpisodeProgress } from "./progressHandlers";
+import { sleepsAtEnd } from "./sleepTimer";
 import { isFinished } from "./isFinished";
 import { removeDownload } from "@/services/downloads/downloads";
 import { getSettings } from "@/hooks/useSettings";
@@ -68,7 +69,8 @@ module.exports = async function () {
         const { playbackSpeed, autoAdvance } = await getSettings();
         if (lastTrack?.id) {
           if (isFinished(lastPosition, lastDuration)) {
-            if (track && !autoAdvance) await TrackPlayer.pause();
+            const sleep = sleepsAtEnd();
+            if (track && (sleep || !autoAdvance)) await TrackPlayer.pause();
             await finish(lastTrack);
           } else if (lastPosition > 0) {
             await saveEpisodeProgress(Number(lastTrack.id), lastPosition);
@@ -88,7 +90,9 @@ module.exports = async function () {
   );
 
   TrackPlayer.addEventListener(Event.PlaybackQueueEnded, async ({ position }) => {
-    if (active && isFinished(position, duration ?? active.duration)) await finish(active);
+    if (!active || !isFinished(position, duration ?? active.duration)) return;
+    sleepsAtEnd();
+    await finish(active);
   });
 
   TrackPlayer.addEventListener(Event.PlaybackProgressUpdated, async (e) => {

@@ -1,6 +1,6 @@
 import { episodes, podcasts } from "../schema";
 import { db } from "../db";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { useEffect, useRef, useState } from "react";
@@ -125,15 +125,24 @@ export function useIsEpisodesUpdating() {
   return isUpdating;
 }
 
-export function useEpisodes(podcastId: number, limit = 50) {
-  return useLiveQuery(
-    db
-      .select()
-      .from(episodes)
-      .orderBy(desc(episodes.created))
-      .where(eq(episodes.podcastId, podcastId))
-      .limit(limit),
-  );
+export const episodesQuery = (podcastId: number, limit: number, unheardOnly: boolean, search: string) =>
+  db
+    .select()
+    .from(episodes)
+    .orderBy(desc(episodes.created))
+    .where(
+      and(
+        eq(episodes.podcastId, podcastId),
+        unheardOnly ? eq(episodes.listened, false) : undefined,
+        search ? like(episodes.title, `%${search}%`) : undefined,
+      ),
+    )
+    .limit(limit);
+
+export function useEpisodes(podcastId: number, limit: number, unheardOnly: boolean, search: string) {
+  return useLiveQuery(episodesQuery(podcastId, limit, unheardOnly, search), [
+    podcastId, limit, unheardOnly, search,
+  ]);
 }
 
 export function useListenedEpisodes(limit = 50) {
@@ -161,5 +170,6 @@ export function useListenedEpisodes(limit = 50) {
       .where(isNotNull(episodes.listenedAt))
       .orderBy(desc(episodes.listenedAt))
       .limit(limit),
+    [limit],
   );
 }

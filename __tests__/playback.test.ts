@@ -88,3 +88,27 @@ test("after a call, plays on only if the call is what stopped it", async () => {
 
 test.each([["1:02:03", 3723], ["02:03", 123], ["45", 45], ["", 0], ["an hour", 0]])(
   "duration %s", (s, n) => expect(convertItunesDuraitonToSeconds(s)).toBe(n));
+
+test("the sleep timer pauses at the end of the episode, once", async () => {
+  require("@/services/audio/sleepTimer").setSleepTimer({ mode: "endOfEpisode" });
+  await start(one);
+  await tick(599);
+  await handlers.PlaybackActiveTrackChanged({ track: two, lastTrack: one, lastPosition: 600 });
+  expect(mockPlayer.pause).toHaveBeenCalledTimes(1);
+  expect(require("@/services/audio/sleepTimer").sleepsAtEnd()).toBe(false);
+});
+
+test("the sleep timer pauses when its time is up, and not after it is turned off", () => {
+  jest.useFakeTimers();
+  const { sleepIn, setSleepTimer } = require("@/services/audio/sleepTimer");
+  sleepIn(15);
+  jest.advanceTimersByTime(14 * 60_000);
+  expect(mockPlayer.pause).not.toHaveBeenCalled();
+  jest.advanceTimersByTime(61_000);
+  expect(mockPlayer.pause).toHaveBeenCalledTimes(1);
+  sleepIn(15);
+  setSleepTimer({ mode: "off" });
+  jest.advanceTimersByTime(16 * 60_000);
+  expect(mockPlayer.pause).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
+});

@@ -1,227 +1,150 @@
-import { memo, useCallback, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
-import { Text } from "@/components/Text";
-import { Image } from "@/components/Image";
-import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
-import { useListenedEpisodes } from "@/db/hooks/episodes";
-import { useAllBookmarks, deleteBookmark } from "@/db/hooks/bookmarks";
-import { db } from "@/db/db";
-import { podcasts as podcastsTable, episodes as episodesTable } from "@/db/schema";
+import { FlashList } from "@shopify/flash-list";
 import { eq } from "drizzle-orm";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Artwork } from "@/components/Artwork";
+import { EmptyState } from "@/components/EmptyState";
+import { IconButton } from "@/components/IconButton";
+import { Pressable } from "@/components/Pressable";
+import { Segments } from "@/components/Segments";
+import { Text } from "@/components/Text";
+import { db } from "@/db/db";
+import { deleteBookmark, useAllBookmarks } from "@/db/hooks/bookmarks";
+import { useListenedEpisodes } from "@/db/hooks/episodes";
+import { episodes, podcasts } from "@/db/schema";
+import { usePagePadding } from "@/hooks/usePagePadding";
 import { playEpisodes } from "@/services/audio/play";
-
-type HistoryRow = ReturnType<typeof useListenedEpisodes>["data"][number];
-type BookmarkRow = ReturnType<typeof useAllBookmarks>["data"][number];
+import { useColors } from "@/services/theme/useColors";
+import { formatDate, formatTime } from "@/utils/time";
 
 function formatRelative(ts: number | null): string {
   if (!ts) return "";
   const diff = Date.now() - ts;
   const mins = Math.floor(diff / 60_000);
-  if (mins < 60) return mins <= 1 ? "Just now" : `${mins}m ago`;
+  if (mins < 60) return mins <= 1 ? "Just now" : `${mins} min ago`;
   const hrs = Math.floor(diff / 3_600_000);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return `${hrs} hr ago`;
   const days = Math.floor(diff / 86_400_000);
-  if (days < 7) return `${days}d ago`;
-  return new Date(ts).toLocaleDateString();
+  if (days < 7) return days === 1 ? "Yesterday" : `${days} days ago`;
+  return formatDate(ts);
 }
 
-function formatPosition(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-    : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+async function play(episodeId: number, position?: number) {
+  const [row] = await db
+    .select()
+    .from(episodes)
+    .innerJoin(podcasts, eq(episodes.podcastId, podcasts.id))
+    .where(eq(episodes.id, episodeId));
+  if (row) await playEpisodes([row], position);
 }
 
-const HistoryItem = memo(function HistoryItem({
-  item,
-  onPress,
-}: {
-  item: HistoryRow;
+type RowProps = {
+  artwork: string | null | undefined;
+  recyclingKey: string;
+  title: string | null | undefined;
+  lines: (string | null | undefined)[];
   onPress: () => void;
-}) {
-  return (
-    <Pressable onPress={onPress} className="flex-row items-center bg-slate-800 rounded-2xl px-3 py-3 gap-3">
-      <Image
-        source={item.podcasts?.artworkUrl600 || null}
-        recyclingKey={String(item.episodes.id)}
-        className="w-12 h-12 rounded-xl"
-        contentFit="cover"
-      />
-      <View className="flex-1">
-        <Text type="title" numberOfLines={2}>{item.episodes.title}</Text>
-        <Text type="subtitle" numberOfLines={1}>{item.podcasts?.collectionName}</Text>
-      </View>
-      <Text type="subtitle" className="text-xs shrink-0">
-        {formatRelative(item.episodes.listenedAt)}
-      </Text>
-    </Pressable>
-  );
-});
+  onDelete?: () => void;
+};
 
-const BookmarkItem = memo(function BookmarkItem({
-  item,
-  onPress,
-  onDelete,
-}: {
-  item: BookmarkRow;
-  onPress: () => void;
-  onDelete: () => void;
-}) {
+function Row({ artwork, recyclingKey, title, lines, onPress, onDelete }: RowProps) {
+  const shown = lines.filter(Boolean);
   return (
-    <Pressable onPress={onPress} className="flex-row items-center bg-slate-800 rounded-2xl px-3 py-3 gap-3">
-      <Image
-        source={item.podcast?.artworkUrl600 || null}
-        recyclingKey={String(item.bookmark.id)}
-        className="w-12 h-12 rounded-xl"
-        contentFit="cover"
-      />
-      <View className="flex-1">
-        <View className="flex-row items-center gap-2">
-          <Text type="title" className="text-green-400 text-xs font-mono">
-            {formatPosition(item.bookmark.position)}
-          </Text>
-          {item.bookmark.label ? (
-            <Text type="title" numberOfLines={1} className="flex-1">
-              {item.bookmark.label}
-            </Text>
-          ) : null}
+    <View className="flex-row items-center border-b border-line">
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={[title, ...shown].join(", ")}
+        accessibilityHint="Plays this episode"
+        className="flex-1 flex-row items-center gap-3 py-3"
+      >
+        <Artwork uri={artwork} size={56} recyclingKey={recyclingKey} />
+        <View className="flex-1 gap-0.5">
+          <Text type="title" numberOfLines={2}>{title}</Text>
+          {shown.map((line, i) => <Text key={i} type="subtitle" numberOfLines={1}>{line}</Text>)}
         </View>
-        <Text type="subtitle" numberOfLines={1}>{item.episode?.title}</Text>
-        <Text type="subtitle" className="text-xs" numberOfLines={1}>
-          {item.podcast?.collectionName}
-        </Text>
-      </View>
-      <Pressable hitSlop={12} onPress={onDelete}>
-        <TabBarIcon name="trash-outline" color="#6b7280" size={18} />
       </Pressable>
-    </Pressable>
-  );
-});
-
-const Separator = () => <View className="h-3" />;
-
-type Tab = "listened" | "bookmarks";
-
-function SegmentedControl({ value, onChange }: { value: Tab; onChange: (v: Tab) => void }) {
-  const Tab = ({ v, label }: { v: Tab; label: string }) => (
-    <Pressable
-      onPress={() => onChange(v)}
-      className={`flex-1 items-center py-2 rounded-lg ${value === v ? "bg-slate-700" : ""}`}
-    >
-      <Text className={value === v ? "text-white font-semibold text-sm" : "text-gray-400 text-sm"}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-  return (
-    <View className="flex-row bg-slate-800 rounded-xl p-1 mt-2">
-      <Tab v="listened" label="Listened" />
-      <Tab v="bookmarks" label="Bookmarks" />
+      {onDelete && <IconButton icon="trash-outline" label="Delete bookmark" onPress={onDelete} />}
     </View>
   );
 }
+
+const TABS = ["Listened", "Bookmarks"] as const;
 
 export default function HistoryScreen() {
   const { top } = useSafeAreaInsets();
-  const [tab, setTab] = useState<Tab>("listened");
+  const paddingHorizontal = usePagePadding();
+  const colors = useColors();
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Listened");
   const [limit, setLimit] = useState(50);
-  const { data: listened, updatedAt: listenedAt } = useListenedEpisodes(limit);
-  const { data: bookmarks, updatedAt: bookmarksAt } = useAllBookmarks(limit);
-  const listenedLoading = listenedAt === undefined;
-  const bookmarksLoading = bookmarksAt === undefined;
+  const listened = useListenedEpisodes(limit);
+  const bookmarks = useAllBookmarks(limit);
 
-  const play = useCallback(async (episodeId: number, position?: number) => {
-    const [row] = await db
-      .select()
-      .from(episodesTable)
-      .innerJoin(podcastsTable, eq(episodesTable.podcastId, podcastsTable.id))
-      .where(eq(episodesTable.id, episodeId));
-    if (row) await playEpisodes([row], position);
-  }, []);
+  const showing = tab === "Listened" ? listened : bookmarks;
+  const more = () => {
+    if (showing.data.length === limit) setLimit((l) => l + 50);
+  };
+  const list = {
+    contentContainerStyle: { paddingHorizontal, paddingBottom: 24 },
+    onEndReached: more,
+    onEndReachedThreshold: 0.3,
+    ListHeaderComponent: (
+      <View className="pt-4 pb-2 gap-3">
+        <Text type="heading">History</Text>
+        <Segments options={TABS} value={tab} format={(t) => t} onChange={setTab} />
+      </View>
+    ),
+    ListEmptyComponent:
+      showing.updatedAt === undefined ? (
+        <ActivityIndicator className="mt-16" color={colors.faint} />
+      ) : tab === "Listened" ? (
+        <EmptyState title="Nothing finished yet" message="Episodes you've listened to show up here" />
+      ) : (
+        <EmptyState title="No bookmarks yet" message="Save a spot from the player and find it here" />
+      ),
+  };
 
-  const onPressHistory = (item: HistoryRow) => play(item.episodes.id);
-  const onPressBookmark = (item: BookmarkRow) =>
-    item.episode && play(item.episode.id, item.bookmark.position);
-
-  const header = (
-    <View className="pt-4 pb-2 gap-1">
-      <Text type="heading">History</Text>
-      <SegmentedControl value={tab} onChange={setTab} />
-    </View>
-  );
-
-  if (tab === "bookmarks") {
-    return (
-      <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
+  return (
+    <View className="flex-1 bg-page" style={{ paddingTop: top }}>
+      {tab === "Listened" ? (
         <FlashList
-          contentContainerStyle={{ paddingHorizontal: 12 }}
-          data={bookmarks}
+          {...list}
+          key="listened"
+          data={listened.data}
+          keyExtractor={(item) => String(item.episodes.id)}
+          renderItem={({ item }) => (
+            <Row
+              artwork={item.podcasts?.artworkUrl600}
+              recyclingKey={String(item.episodes.id)}
+              title={item.episodes.title}
+              lines={[item.podcasts?.collectionName, formatRelative(item.episodes.listenedAt)]}
+              onPress={() => play(item.episodes.id)}
+            />
+          )}
+        />
+      ) : (
+        <FlashList
+          {...list}
+          key="bookmarks"
+          data={bookmarks.data}
           keyExtractor={(item) => String(item.bookmark.id)}
-          renderItem={({ item }: ListRenderItemInfo<BookmarkRow>) => (
-            <BookmarkItem
-              item={item}
-              onPress={() => onPressBookmark(item)}
+          renderItem={({ item }) => (
+            <Row
+              artwork={item.podcast?.artworkUrl600}
+              recyclingKey={String(item.bookmark.id)}
+              title={item.bookmark.label || item.episode?.title}
+              lines={[
+                item.bookmark.label ? item.episode?.title : null,
+                item.podcast?.collectionName,
+                formatTime(item.bookmark.position),
+              ]}
+              onPress={() => { if (item.episode) play(item.episode.id, item.bookmark.position); }}
               onDelete={() => deleteBookmark(item.bookmark.id)}
             />
           )}
-          ItemSeparatorComponent={Separator}
-          ListHeaderComponent={header}
-          ListEmptyComponent={() =>
-            bookmarksLoading ? (
-              <ActivityIndicator className="mt-8" color="white" />
-            ) : (
-              <View className="items-center mt-16 px-8 gap-3">
-                <Text type="heading" className="text-center">No bookmarks yet</Text>
-                <Text type="subtitle" className="text-center">
-                  Tap the bookmark icon in the player to save a timestamp.
-                </Text>
-              </View>
-            )
-          }
-          onEndReached={() => {
-            if (bookmarks.length === limit) setLimit((l) => l + 50);
-          }}
-          onEndReachedThreshold={0.3}
-          ListFooterComponent={() => <View className="h-32" />}
         />
-      </View>
-    );
-  }
-
-  return (
-    <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
-      <FlashList
-        contentContainerStyle={{ paddingHorizontal: 12 }}
-        data={listened}
-        keyExtractor={(item) => String(item.episodes.id)}
-        renderItem={({ item }: ListRenderItemInfo<HistoryRow>) => (
-          <HistoryItem item={item} onPress={() => onPressHistory(item)} />
-        )}
-        ItemSeparatorComponent={Separator}
-        ListHeaderComponent={header}
-        ListEmptyComponent={() =>
-          listenedLoading ? (
-            <ActivityIndicator className="mt-8" color="white" />
-          ) : (
-            <View className="items-center mt-16 px-8 gap-3">
-              <Text type="heading" className="text-center">No history yet</Text>
-              <Text type="subtitle" className="text-center">
-                Episodes you finish or mark as listened will appear here.
-              </Text>
-            </View>
-          )
-        }
-        onEndReached={() => {
-          if (listened.length === limit) setLimit((l) => l + 50);
-        }}
-        onEndReachedThreshold={0.3}
-        ListFooterComponent={() => <View className="h-32" />}
-      />
+      )}
     </View>
   );
 }

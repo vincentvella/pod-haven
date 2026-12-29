@@ -1,13 +1,13 @@
 const getVariantInfo = () => {
   if (process.env.APP_VARIANT === "production") {
-    return ["PodHaven", "com.vellapps.podhaven"];
+    return ["Pod Haven", "com.vellapps.podhaven"];
   }
 
   if (process.env.APP_VARIANT === "preview") {
-    return ["PodHaven (Preview)", "com.vellapps.podhaven.preview"];
+    return ["Pod Haven (Preview)", "com.vellapps.podhaven.preview"];
   }
 
-  return ["PodHaven (Development)", "com.vellapps.podhaven.dev"];
+  return ["Pod Haven (Development)", "com.vellapps.podhaven.dev"];
 };
 
 const [appName, bundleId] = getVariantInfo();
@@ -23,6 +23,11 @@ export default {
     userInterfaceStyle: "automatic",
     ios: {
       supportsTablet: true,
+      icon: {
+        light: "./assets/images/icon.png",
+        dark: "./assets/images/icon-dark.png",
+        tinted: "./assets/images/icon-tinted.png",
+      },
       bundleIdentifier: bundleId,
       infoPlist: {
         UIBackgroundModes: ["audio"],
@@ -32,7 +37,7 @@ export default {
     android: {
       adaptiveIcon: {
         foregroundImage: "./assets/images/adaptive-icon.png",
-        backgroundColor: "#020617",
+        backgroundColor: "#dfe8d6",
       },
       package: bundleId,
     },
@@ -47,8 +52,10 @@ export default {
         "expo-splash-screen",
         {
           image: "./assets/images/splash.png",
+          imageWidth: 160,
           resizeMode: "contain",
-          backgroundColor: "#020617",
+          backgroundColor: "#f6f7f4",
+          dark: { image: "./assets/images/splash-dark.png", backgroundColor: "#111311" },
         },
       ],
       "expo-font",
@@ -63,7 +70,7 @@ export default {
             {
               name: "NowPlayingWidget",
               displayName: "Now Playing",
-              description: "Shows the currently playing episode",
+              description: "See what you're listening to",
               supportedFamilies: ["systemSmall", "systemMedium"],
             },
           ],

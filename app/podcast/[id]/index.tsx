@@ -1,136 +1,58 @@
-import DownloadButton from "@/components/DownloadButton";
-import { Pressable } from "@/components/Pressable";
-import ProgressBar from "@/components/ProgressBar";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Share, View } from "react-native";
+import { router, useGlobalSearchParams, useNavigation } from "expo-router";
+import { FlashList } from "@shopify/flash-list";
+import { eq } from "drizzle-orm";
+import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { useActiveTrack, useIsPlaying } from "react-native-track-player";
+import { setPodcastFolder } from "@/api/folders";
+import { dismissEpisodesOlderThan } from "@/api/podcasts";
+import { Artwork } from "@/components/Artwork";
+import { Chip } from "@/components/Chip";
+import { EmptyState } from "@/components/EmptyState";
+import { EpisodeRow } from "@/components/EpisodeRow";
+import { IconButton } from "@/components/IconButton";
+import { SearchField } from "@/components/SearchField";
+import { Segments } from "@/components/Segments";
 import { Text } from "@/components/Text";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
+import { useActionSheet } from "@/context/ActionSheetContext";
 import { db } from "@/db/db";
 import { useEpisodes } from "@/db/hooks/episodes";
 import { episodes as episodesTable, podcasts } from "@/db/schema";
-import { Share } from "react-native";
-import { convertItunesDuraitonToSeconds } from "@/services/audio/convertEpisodesToTracks";
-import { addToUpNext, playEpisodes } from "@/services/audio/play";
-import { stripHtml } from "@/utils/html";
-import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
-import { eq } from "drizzle-orm";
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { useGlobalSearchParams, useNavigation, router } from "expo-router";
-import { memo, useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Image, TextInput, View } from "react-native";
-import { useActionSheet } from "@/context/ActionSheetContext";
-import { getId } from "@/utils/getId";
-import { dismissEpisodesOlderThan } from "@/api/podcasts";
-import { confirmRemovePodcast } from "@/utils/confirmRemovePodcast";
-import { useSettings } from "@/hooks/useSettings";
+import { usePagePadding } from "@/hooks/usePagePadding";
 import { usePodcastNotifications } from "@/hooks/usePodcastNotifications";
-import { setPodcastFolder } from "@/api/folders";
+import { MiniPlayer } from "@/services/audio/MiniPlayer";
+import { addToUpNext, playEpisodes } from "@/services/audio/play";
+import { addToQueue, dismissEpisode, markEpisodeAsListened } from "@/services/audio/progressHandlers";
+import { useColors } from "@/services/theme/useColors";
+import { confirmRemovePodcast } from "@/utils/confirmRemovePodcast";
+import { getId } from "@/utils/getId";
 
 type Episode = typeof episodesTable.$inferSelect;
+const FILTERS = ["Unheard", "All"] as const;
 
-type EpisodeItemProps = {
-  item: Episode;
-  onPress: (id: number) => void;
-  onAddToQueue: (id: number) => void;
-  onCaughtUp: (id: number) => void;
-  onAddToQueueInfo: () => void;
-  onPlayInfo: () => void;
-  onLongPressCard: () => void;
-  onShare: (id: number) => void;
-};
-
-const EpisodeItem = memo(function EpisodeItem({
-  item,
-  onPress,
-  onAddToQueue,
-  onCaughtUp,
-  onAddToQueueInfo,
-  onPlayInfo,
-  onLongPressCard,
-  onShare,
-}: EpisodeItemProps) {
-  const description = stripHtml(item.description ?? "<div></div>");
-  const dateStr = item.created ? new Date(item.created).toLocaleDateString() : "";
-  const duration = item.itunes_duration ?? "";
-
-  return (
-    <Pressable
-      onPress={() => onPress(item.id)}
-      onLongPress={onLongPressCard}
-      className="bg-slate-800 rounded-2xl overflow-hidden"
-    >
-      <View className="p-4">
-        <Text type="title" numberOfLines={2}>
-          {item.title}
-        </Text>
-        {!!description && (
-          <Text type="body" className="mt-2" numberOfLines={2}>
-            {description}
-          </Text>
-        )}
-        <View className="flex-row items-center mt-3">
-          <Text type="subtitle">
-            {dateStr}{duration ? ` · ${duration}` : ""}
-          </Text>
-          <View className="flex-1" />
-          <View className="flex-row items-center gap-2">
-            <DownloadButton uri={item.enclosures?.[0]?.url ?? ""} id={item.id} />
-            <Pressable
-              onPress={() => onShare(item.id)}
-              hitSlop={10}
-              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
-            >
-              <TabBarIcon name="share-outline" color="#9ca3af" size={14} />
-            </Pressable>
-            <Pressable
-              onPress={() => onAddToQueue(item.id)}
-              onLongPress={onAddToQueueInfo}
-              hitSlop={10}
-              className="w-8 h-8 rounded-full bg-slate-700 items-center justify-center"
-            >
-              <TabBarIcon name="add" color="#9ca3af" size={14} />
-            </Pressable>
-            <Pressable
-              onPress={() => onPress(item.id)}
-              onLongPress={onPlayInfo}
-              hitSlop={10}
-              className="w-8 h-8 rounded-full bg-green-500 items-center justify-center"
-            >
-              <TabBarIcon name="play" color="black" size={14} />
-            </Pressable>
-          </View>
-        </View>
-      </View>
-      {!!item.progress && (
-        <ProgressBar
-          progress={item.progress}
-          duration={convertItunesDuraitonToSeconds(item.itunes_duration ?? "00")}
-        />
-      )}
-    </Pressable>
-  );
-});
-
-const keyExtractor = (item: Episode) => String(item.id);
-
-export default function Podcast() {
+export default function PodcastScreen() {
   const navigation = useNavigation();
   const { id } = useGlobalSearchParams();
   const { show } = useActionSheet();
-  const { settings } = useSettings();
-  const [episodeLimit, setEpisodeLimit] = useState(settings.episodesPerPodcast);
-  const [showAll, setShowAll] = useState(false);
+  const colors = useColors();
+  const paddingHorizontal = usePagePadding();
+  const [limit, setLimit] = useState(50);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Unheard");
+  const [search, setSearch] = useState("");
+  const activeId = useActiveTrack()?.id;
+  const { playing } = useIsPlaying();
+
   const { data: podcastData } = useLiveQuery(
     db.select().from(podcasts).where(eq(podcasts.id, getId(id))),
+    [id],
   );
   const podcast = podcastData[0];
-  const feedUrl = podcast?.feedUrl ?? "";
-  const { enabled: notificationsEnabled, toggle: toggleNotifications } = usePodcastNotifications(feedUrl);
+  const { enabled: notify, toggle: toggleNotify } = usePodcastNotifications(podcast?.feedUrl ?? "");
+  const { data: episodes, updatedAt } = useEpisodes(getId(id), limit, filter === "Unheard", search.trim());
 
-  const { data: allPodcastsForFolders } = useLiveQuery(
-    db.select({ folder: podcasts.folder }).from(podcasts),
-  );
-  const existingFolders = Array.from(
-    new Set(allPodcastsForFolders.map((p) => p.folder).filter(Boolean) as string[]),
-  ).sort();
+  const { data: folderRows } = useLiveQuery(db.select({ folder: podcasts.folder }).from(podcasts));
+  const existingFolders = [...new Set(folderRows.flatMap((p) => p.folder ?? []))].sort();
 
   const onAssignFolder = useCallback(() => {
     const podcastId = getId(id);
@@ -144,7 +66,7 @@ export default function Podcast() {
         onPress: () => {
           Alert.prompt(
             "New folder",
-            "Enter folder name",
+            undefined,
             [
               { text: "Cancel", style: "cancel" },
               {
@@ -162,219 +84,128 @@ export default function Podcast() {
       ...(podcast?.folder
         ? [{ label: "Remove from folder", onPress: () => setPodcastFolder(podcastId, null), destructive: true }]
         : []),
-      { label: "Cancel", cancel: true },
     ];
-    show({ title: podcast?.folder ? `In folder: ${podcast.folder}` : "Assign to folder", actions });
+    show({ title: "Folder", message: podcast?.folder ? `In ${podcast.folder}` : undefined, actions });
   }, [existingFolders, id, podcast?.folder, show]);
-  const [catchingUp, setCatchingUp] = useState(false);
-  const [search, setSearch] = useState("");
-  const { data: allEpisodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
-  const filteredEpisodes = showAll
-    ? allEpisodes
-    : allEpisodes.filter((e) => !e.listened);
-  const episodes = search.trim()
-    ? filteredEpisodes.filter((e) =>
-        e.title?.toLowerCase().includes(search.toLowerCase()),
-      )
-    : filteredEpisodes;
-  const episodesLoading = updatedAt === undefined;
-
   const onRemove = useCallback(() => {
     confirmRemovePodcast(getId(id), () => router.replace("/(tabs)/home"));
   }, [id]);
 
   useEffect(() => {
-    if (podcast) {
-      navigation.setOptions({
-        title: podcast.collectionName,
-        headerTitleStyle: { fontSize: 14, color: "#fff" },
-        headerRight: () => (
-          <Pressable onPress={onRemove} hitSlop={12}>
-            <TabBarIcon name="trash-outline" color="#9ca3af" size={20} />
-          </Pressable>
-        ),
-      });
-    }
-  }, [podcast, onRemove]);
+    navigation.setOptions({
+      headerRight: () => <IconButton icon="trash-outline" label="Remove podcast" onPress={onRemove} />,
+    });
+  }, [navigation, onRemove]);
 
-  const getRow = (episodeId: number) => {
-    const episode = episodes.find((e) => e.id === episodeId);
-    return episode && podcast ? { episodes: episode, podcasts: podcast } : null;
+  if (!podcast) return <View className="flex-1 bg-page" />;
+
+  const onMore = (episode: Episode) => {
+    const queued = !episode.dismissed && !episode.listened;
+    show({
+      title: episode.title ?? "Episode",
+      actions: [
+        queued
+          ? { label: "Remove from queue", onPress: () => dismissEpisode(episode.id) }
+          : {
+              label: "Add to queue",
+              onPress: async () => {
+                await addToQueue(episode.id);
+                if (activeId) await addToUpNext({ episodes: episode, podcasts: podcast });
+              },
+            },
+        ...(episode.listened
+          ? []
+          : [{ label: "Mark as listened", onPress: () => markEpisodeAsListened(episode.id) }]),
+        {
+          label: "Take older episodes out of the queue",
+          onPress: () => dismissEpisodesOlderThan(podcast.id, episode.created ?? 0),
+        },
+        {
+          label: "Share",
+          onPress: () => {
+            Share.share({ message: [episode.title, episode.link].filter(Boolean).join("\n") });
+          },
+        },
+      ],
+    });
   };
 
-  const onPressItem = useCallback(
-    async (episodeId: number) => {
-      const row = getRow(episodeId);
-      if (row) await playEpisodes([row]);
-    },
-    [episodes, podcast],
-  );
-
-  const onAddToQueue = useCallback(
-    async (episodeId: number) => {
-      const row = getRow(episodeId);
-      if (row) await addToUpNext(row);
-    },
-    [episodes, podcast],
-  );
-
-  const onShareEpisode = useCallback((episodeId: number) => {
-    const episode = episodes.find((e) => e.id === episodeId);
-    if (!episode) return;
-    const parts = [episode.title, episode.link].filter(Boolean);
-    Share.share({ message: parts.join("\n") });
-  }, [episodes]);
-
-  const onCaughtUp = useCallback(
-    async (episodeId: number) => {
-      const episode = episodes.find((e) => e.id === episodeId);
-      if (!episode) return;
-      setCatchingUp(true);
-      try {
-        await dismissEpisodesOlderThan(getId(id), episode.created ?? 0);
-      } finally {
-        setCatchingUp(false);
-      }
-    },
-    [episodes, id],
-  );
-
-  const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<Episode>) => (
-      <EpisodeItem
-        item={item}
-        onPress={onPressItem}
-        onAddToQueue={onAddToQueue}
-        onCaughtUp={onCaughtUp}
-        onShare={onShareEpisode}
-        onAddToQueueInfo={() =>
-          show({ title: "Add to Queue", message: "Appends this episode to the end of your queue." })
-        }
-        onPlayInfo={() =>
-          show({ title: "Play", message: "Starts playing this episode immediately." })
-        }
-        onLongPressCard={() =>
-          show({
-            title: "Mark as caught up",
-            message: `Dismiss all episodes older than "${item.title}"?`,
-            actions: [
-              { label: "Mark as caught up", onPress: () => onCaughtUp(item.id) },
-              { label: "Cancel", cancel: true },
-            ],
-          })
-        }
-      />
-    ),
-    [onPressItem, onAddToQueue, onCaughtUp, onShareEpisode, show],
-  );
-
-  if (!podcast) return null;
-
   return (
-    <View className="flex-1 bg-slate-950">
-      {catchingUp && (
-        <View
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 10 }}
-          className="items-center justify-center bg-black/40"
-        >
-          <View className="bg-slate-800 rounded-2xl px-6 py-4 gap-3 items-center">
-            <ActivityIndicator color="white" />
-            <Text type="subtitle">Marking as caught up…</Text>
-          </View>
-        </View>
-      )}
+    <View className="flex-1 bg-page">
       <FlashList
-        keyExtractor={keyExtractor}
+        maintainVisibleContentPosition={{ disabled: true }}
+        keyExtractor={(item) => String(item.id)}
         data={episodes}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingHorizontal: 12 }}
-        ItemSeparatorComponent={() => <View className="h-3" />}
-        ListHeaderComponent={
-          <View className="items-center py-6 gap-3">
-            <Image
-              source={{ uri: podcast.artworkUrl600 ?? "" }}
-              className="w-36 h-36 rounded-2xl"
+        extraData={[activeId, playing]}
+        contentContainerStyle={{ paddingHorizontal, paddingBottom: 24 }}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => {
+          const current = String(item.id) === activeId;
+          return (
+            <EpisodeRow
+              episode={item}
+              note={item.listened ? "Listened" : item.dismissed ? undefined : "In queue"}
+              current={current}
+              playing={current && !!playing}
+              onPress={() =>
+                current ? router.navigate("/player") : playEpisodes([{ episodes: item, podcasts: podcast }])
+              }
+              onMore={() => onMore(item)}
             />
-            <View className="items-center gap-1">
-              <Text type="heading" className="text-center" numberOfLines={2}>
-                {podcast.collectionName}
-              </Text>
-              <Text type="subtitle" numberOfLines={1}>
-                {podcast.artistName}
-              </Text>
+          );
+        }}
+        ListHeaderComponent={
+          <View className="items-center gap-4 pt-2 pb-2">
+            <Artwork uri={podcast.artworkUrl600 ?? podcast.artworkUrl60} size={200} />
+            <View className="gap-1">
+              <Text type="heading" className="text-center text-2xl">{podcast.collectionName}</Text>
+              {!!podcast.artistName && <Text className="text-center">{podcast.artistName}</Text>}
             </View>
-            <View className="flex-row items-center gap-3">
-              <Pressable
-                onPress={() => setShowAll((v) => !v)}
-                className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
-              >
-                <TabBarIcon
-                  name={showAll ? "eye-off-outline" : "eye-outline"}
-                  color="#9ca3af"
-                  size={16}
+            <View className="flex-row flex-wrap justify-center gap-2">
+              {!!podcast.feedUrl && (
+                <Chip
+                  label={notify ? "Notifying" : "Notify me"}
+                  icon={notify ? "notifications" : "notifications-outline"}
+                  accessibilityLabel={notify ? "Notifications on" : "Notify me about new episodes"}
+                  onPress={toggleNotify}
                 />
-                <Text type="subtitle">
-                  {showAll ? "Hide listened" : "Show all"}
-                </Text>
-              </Pressable>
-              {!!feedUrl && (
-                <Pressable
-                  onPress={toggleNotifications}
-                  className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
-                >
-                  <TabBarIcon
-                    name={notificationsEnabled ? "notifications" : "notifications-off-outline"}
-                    color={notificationsEnabled ? "#a5b4fc" : "#9ca3af"}
-                    size={16}
-                  />
-                  <Text type="subtitle" className={notificationsEnabled ? "text-indigo-300" : ""}>
-                    Notify
-                  </Text>
-                </Pressable>
               )}
-              <Pressable
+              <Chip
+                label={podcast.folder ?? "Add to folder"}
+                icon="folder-outline"
+                accessibilityLabel={podcast.folder ? `Folder, ${podcast.folder}` : undefined}
                 onPress={onAssignFolder}
-                className="flex-row items-center gap-2 bg-slate-800 rounded-full px-4 py-2"
-              >
-                <TabBarIcon name="folder-outline" color="#9ca3af" size={16} />
-                <Text type="subtitle" numberOfLines={1}>
-                  {podcast.folder ?? "Folder"}
-                </Text>
-              </Pressable>
-            </View>
-            <View className="flex-row items-center bg-slate-800 rounded-2xl px-3 h-10 gap-2 w-full">
-              <TabBarIcon name="search" color="#6b7280" size={16} />
-              <TextInput
-                placeholder="Search episodes…"
-                placeholderTextColor="#6b7280"
-                className="flex-1 text-white text-sm"
-                value={search}
-                onChangeText={setSearch}
-                returnKeyType="search"
               />
-              {search.length > 0 && (
-                <Pressable onPress={() => setSearch("")} hitSlop={8}>
-                  <TabBarIcon name="close-circle" color="#6b7280" size={16} />
-                </Pressable>
-              )}
+            </View>
+            <View className="w-full gap-3">
+              <SearchField
+                placeholder="Search episodes"
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch("")}
+              />
+              <Segments options={FILTERS} value={filter} format={(f) => f} onChange={setFilter} />
             </View>
           </View>
         }
-        ListEmptyComponent={() =>
-          episodesLoading ? (
-            <ActivityIndicator className="mt-8" color="white" />
+        ListEmptyComponent={
+          updatedAt === undefined ? (
+            <ActivityIndicator className="mt-8" color={colors.faint} />
+          ) : search.trim() ? (
+            <EmptyState title="No episodes match" message={filter === "Unheard" ? "Try All to include ones you've heard" : undefined} />
+          ) : filter === "Unheard" ? (
+            <EmptyState title="You're all caught up" message="Episodes you've heard are under All" />
           ) : (
-            <View className="items-center mt-12 px-8">
-              <Text type="subtitle" className="text-center">No episodes found</Text>
-            </View>
+            <EmptyState title="No episodes yet" message="Pull down in your library to check again" />
           )
         }
         onEndReached={() => {
-          if (episodes.length === episodeLimit) setEpisodeLimit((l) => l + 50);
+          if (episodes.length === limit) setLimit((l) => l + 50);
         }}
         onEndReachedThreshold={0.3}
-        ListFooterComponent={() => <View className="h-32" />}
       />
+      <MiniPlayer atScreenBottom />
     </View>
   );
 }

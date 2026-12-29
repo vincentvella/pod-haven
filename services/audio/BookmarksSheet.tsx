@@ -1,14 +1,14 @@
-import { forwardRef, useImperativeHandle, useRef, useState, useCallback } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { View, Alert } from "react-native";
+import { formatTime } from "@/utils/time";
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
+import { Button } from "@/components/Button";
+import { IconButton } from "@/components/IconButton";
 import {
-  BottomSheetModal,
   BottomSheetScrollView,
-  BottomSheetBackdrop,
 } from "@gorhom/bottom-sheet";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { Sheet, type SheetRef } from "@/components/Sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBookmarks, addBookmark, deleteBookmark } from "@/db/hooks/bookmarks";
 import TrackPlayer from "react-native-track-player";
@@ -16,15 +16,6 @@ import TrackPlayer from "react-native-track-player";
 export type BookmarksSheetRef = {
   open: (episodeId: number) => void;
 };
-
-function formatTime(seconds: number) {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-    : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
 
 function BookmarksList({ episodeId }: { episodeId: number }) {
   const { data: items } = useBookmarks(episodeId);
@@ -34,7 +25,7 @@ function BookmarksList({ episodeId }: { episodeId: number }) {
     if (!episodeId) return;
     const position = await TrackPlayer.getPosition();
     Alert.prompt(
-      "Add Bookmark",
+      "Add bookmark",
       `At ${formatTime(Math.floor(position))}`,
       async (label) => {
         await addBookmark(episodeId, Math.floor(position), label || undefined);
@@ -53,36 +44,23 @@ function BookmarksList({ episodeId }: { episodeId: number }) {
     >
       <View className="flex-row items-center justify-between py-3 mb-1">
         <Text type="heading">Bookmarks</Text>
-        <Pressable
-          onPress={onAdd}
-          disabled={!episodeId}
-          className={`flex-row items-center gap-1.5 bg-green-500 rounded-full px-3 py-1.5 ${!episodeId ? "opacity-40" : ""}`}
-        >
-          <TabBarIcon name="add" color="black" size={16} />
-          <Text className="text-black font-semibold text-sm">Add</Text>
-        </Pressable>
+        <Button label="Add here" kind="primary" onPress={onAdd} />
       </View>
       {list.length === 0 ? (
-        <Text type="subtitle" className="mt-2">No bookmarks yet. Tap Add to save your current position.</Text>
+        <Text type="subtitle" className="mt-2">Save a spot in this episode to come back to it later</Text>
       ) : (
-        list.map((item, idx) => (
-          <View key={item.id}>
-            {idx > 0 && <View className="h-2" />}
+        list.map((item) => (
+          <View key={item.id} className="flex-row items-center border-b border-line">
             <Pressable
-              onPress={async () => { await TrackPlayer.seekTo(item.position); }}
-              className="flex-row items-center bg-slate-800 rounded-2xl px-4 py-3 gap-3"
+              onPress={() => TrackPlayer.seekTo(item.position)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.label ?? "Bookmark"} at ${formatTime(item.position)}`}
+              className="flex-1 min-h-[56px] justify-center py-2"
             >
-              <View className="w-10 h-10 rounded-full bg-slate-700 items-center justify-center">
-                <TabBarIcon name="bookmark" color="#22c55e" size={18} />
-              </View>
-              <View className="flex-1">
-                <Text type="title">{formatTime(item.position)}</Text>
-                {item.label && <Text type="subtitle" numberOfLines={1}>{item.label}</Text>}
-              </View>
-              <Pressable hitSlop={12} onPress={() => deleteBookmark(item.id)}>
-                <TabBarIcon name="trash-outline" color="#6b7280" size={18} />
-              </Pressable>
+              <Text type="title" style={{ fontVariant: ["tabular-nums"] }}>{formatTime(item.position)}</Text>
+              {item.label && <Text type="subtitle" numberOfLines={2}>{item.label}</Text>}
             </Pressable>
+            <IconButton icon="trash-outline" label="Delete bookmark" onPress={() => deleteBookmark(item.id)} />
           </View>
         ))
       )}
@@ -91,7 +69,7 @@ function BookmarksList({ episodeId }: { episodeId: number }) {
 }
 
 const BookmarksSheet = forwardRef<BookmarksSheetRef>((_, ref) => {
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const sheetRef = useRef<SheetRef>(null);
   const [episodeId, setEpisodeId] = useState(0);
 
   useImperativeHandle(ref, () => ({
@@ -104,25 +82,10 @@ const BookmarksSheet = forwardRef<BookmarksSheetRef>((_, ref) => {
     },
   }));
 
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.55} />
-    ),
-    [],
-  );
-
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={["50%", "85%"]}
-      enablePanDownToClose
-      backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f172a" }}
-      handleIndicatorStyle={{ backgroundColor: "#475569" }}
-      animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
-    >
+    <Sheet ref={sheetRef} snapPoints={["50%", "85%"]}>
       <BookmarksList episodeId={episodeId} />
-    </BottomSheetModal>
+    </Sheet>
   );
 });
 

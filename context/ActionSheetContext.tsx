@@ -1,132 +1,70 @@
-import React, {
-  createContext,
-  useCallback,
-  useContext,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { Text } from "@/components/Text";
-import { Pressable } from "@/components/Pressable";
-import {
-  BottomSheetModal,
-  BottomSheetModalProvider,
-  BottomSheetView,
-  BottomSheetBackdrop,
-} from "@gorhom/bottom-sheet";
+import { BottomSheetModalProvider, BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { Button } from "@/components/Button";
+import { Pressable } from "@/components/Pressable";
+import { Sheet, type SheetRef } from "@/components/Sheet";
+import { Text } from "@/components/Text";
 
 type Action = {
   label: string;
-  onPress?: () => void | Promise<void>;
+  onPress: () => void | Promise<void>;
   destructive?: boolean;
-  cancel?: boolean;
 };
 
 type SheetOptions = {
   title: string;
   message?: string;
-  actions?: Action[];
+  actions: Action[];
 };
 
-type ActionSheetContextValue = {
-  show: (options: SheetOptions) => void;
-};
-
-const ActionSheetContext = createContext<ActionSheetContextValue>({ show: () => {} });
+const ActionSheetContext = createContext<{ show: (options: SheetOptions) => void }>({ show: () => {} });
 
 export function useActionSheet() {
   return useContext(ActionSheetContext);
 }
 
-function ActionSheetInner({ children }: { children: React.ReactNode }) {
-  const sheetRef = useRef<BottomSheetModal>(null);
-  const [options, setOptions] = useState<SheetOptions>({ title: "" });
+function ActionSheetInner({ children }: { children: ReactNode }) {
+  const sheet = useRef<SheetRef>(null);
+  const [options, setOptions] = useState<SheetOptions>({ title: "", actions: [] });
   const { bottom } = useSafeAreaInsets();
 
-  const show = useCallback((opts: SheetOptions) => {
-    setOptions(opts);
-    sheetRef.current?.present();
+  const show = useCallback((next: SheetOptions) => {
+    setOptions(next);
+    sheet.current?.present();
   }, []);
-
-  const hide = useCallback(() => {
-    sheetRef.current?.dismiss();
-  }, []);
-
-  const primaryActions = options.actions?.filter((a) => !a.cancel) ?? [];
-  const cancelAction = options.actions?.find((a) => a.cancel);
-
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.55}
-      />
-    ),
-    [],
-  );
+  const hide = () => sheet.current?.dismiss();
 
   return (
     <ActionSheetContext.Provider value={{ show }}>
       {children}
-      <BottomSheetModal
-        ref={sheetRef}
-        enableDynamicSizing
-        enablePanDownToClose
-        backdropComponent={renderBackdrop}
-        backgroundStyle={{ backgroundColor: "#0f172a" }}
-        handleIndicatorStyle={{ backgroundColor: "#475569" }}
-        animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
-      >
-        <BottomSheetView style={{ paddingBottom: bottom + 16, paddingHorizontal: 16 }}>
-          <View className="items-center pt-1 pb-4">
-            <Text type="title" className="text-center">
-              {options.title}
-            </Text>
-            {!!options.message && (
-              <Text type="subtitle" className="text-center mt-1">
-                {options.message}
-              </Text>
-            )}
+      <Sheet ref={sheet}>
+        <BottomSheetScrollView contentContainerStyle={{ paddingBottom: bottom + 16, paddingHorizontal: 20 }}>
+          <View className="pt-1 pb-3 gap-1">
+            <Text type="title" accessibilityRole="header" numberOfLines={3}>{options.title}</Text>
+            {!!options.message && <Text type="subtitle">{options.message}</Text>}
           </View>
-
-          <View className="gap-2">
-            {primaryActions.map((action, i) => (
-              <Pressable
-                key={i}
-                onPress={() => { hide(); action.onPress?.(); }}
-                className={`py-4 rounded-2xl items-center ${
-                  action.destructive ? "bg-red-500/20" : "bg-slate-800"
-                }`}
-              >
-                <Text
-                  className={`font-semibold ${
-                    action.destructive ? "text-red-400" : "text-white"
-                  }`}
-                >
-                  {action.label}
-                </Text>
-              </Pressable>
-            ))}
+          {options.actions.map((action) => (
             <Pressable
-              onPress={() => { hide(); cancelAction?.onPress?.(); }}
-              className="py-4 rounded-2xl items-center bg-slate-800/50 mt-1"
+              key={action.label}
+              onPress={() => { hide(); action.onPress(); }}
+              accessibilityRole="button"
+              className="min-h-[52px] py-3 justify-center border-t border-line"
             >
-              <Text className="text-gray-400 font-semibold">
-                {cancelAction?.label ?? "Cancel"}
-              </Text>
+              <Text type="title" className={action.destructive ? "text-danger" : ""}>{action.label}</Text>
             </Pressable>
+          ))}
+          <View className="mt-3">
+            <Button label="Cancel" onPress={hide} />
           </View>
-        </BottomSheetView>
-      </BottomSheetModal>
+        </BottomSheetScrollView>
+      </Sheet>
     </ActionSheetContext.Provider>
   );
 }
 
-export function ActionSheetProvider({ children }: { children: React.ReactNode }) {
+export function ActionSheetProvider({ children }: { children: ReactNode }) {
   return (
     <BottomSheetModalProvider>
       <ActionSheetInner>{children}</ActionSheetInner>

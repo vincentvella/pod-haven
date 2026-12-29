@@ -1,18 +1,18 @@
-import { forwardRef, useImperativeHandle, useRef, useState, useCallback } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState, useMemo } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/Text";
 import {
-  BottomSheetModal,
   BottomSheetScrollView,
-  BottomSheetBackdrop,
 } from "@gorhom/bottom-sheet";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { Sheet, type SheetRef } from "@/components/Sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { db } from "@/db/db";
 import { episodes } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import * as WebBrowser from "expo-web-browser";
 import RenderHtml, { type MixedStyleDeclaration } from "react-native-render-html";
+import type palette from "@/constants/palette";
+import { useColors } from "@/services/theme/useColors";
 import TrackPlayer from "react-native-track-player";
 
 // Parse timestamp anchors like #t=MM:SS, #t=HH:MM:SS, or #t=SS into seconds.
@@ -31,27 +31,24 @@ function parseTimestampHref(href: string): number | null {
 
 export type ShowNotesSheetRef = { open: (episodeId: string) => void };
 
-const baseStyle: MixedStyleDeclaration = {
-  color: "#d1d5db",
-  fontSize: 14,
-  lineHeight: 22,
-};
-
-const tagsStyles: Record<string, MixedStyleDeclaration> = {
-  a: { color: "#a5b4fc", textDecorationLine: "underline" },
-  p: { marginTop: 0, marginBottom: 10 },
-  ul: { marginTop: 0, marginBottom: 10, paddingLeft: 0 },
-  ol: { marginTop: 0, marginBottom: 10, paddingLeft: 0 },
-  li: { marginBottom: 4 },
-  h1: { color: "#fff", fontSize: 20, fontWeight: "700", marginTop: 12, marginBottom: 6 },
-  h2: { color: "#fff", fontSize: 18, fontWeight: "700", marginTop: 12, marginBottom: 6 },
-  h3: { color: "#fff", fontSize: 16, fontWeight: "600", marginTop: 10, marginBottom: 4 },
-  strong: { color: "#fff" },
-  b: { color: "#fff" },
-  em: { fontStyle: "italic" },
-  i: { fontStyle: "italic" },
-  code: { color: "#f5d0fe", fontFamily: "Courier", fontSize: 13 },
-  blockquote: { color: "#9ca3af", fontStyle: "italic", paddingLeft: 10, borderLeftColor: "#334155", borderLeftWidth: 3, marginVertical: 8 },
+const htmlStyles = (c: typeof palette.light) => {
+  const block = { marginTop: 0, marginBottom: 12 };
+  const heading = { color: c.ink, fontSize: 18, fontWeight: "600" as const, marginTop: 12, marginBottom: 4 };
+  const tags: Record<string, MixedStyleDeclaration> = {
+    a: { color: c.moss, textDecorationLine: "underline" },
+    p: block,
+    ul: { ...block, paddingLeft: 0 },
+    ol: { ...block, paddingLeft: 0 },
+    li: { marginBottom: 4 },
+    h1: heading,
+    h2: heading,
+    h3: { ...heading, fontSize: 16 },
+    strong: { color: c.ink },
+    b: { color: c.ink },
+    code: { fontFamily: "Courier" },
+    blockquote: { color: c.faint, paddingLeft: 12, borderLeftColor: c.line, borderLeftWidth: 2, marginVertical: 8 },
+  };
+  return { base: { color: c.soft, fontSize: 15, lineHeight: 23 }, tags };
 };
 
 const renderersProps = {
@@ -68,9 +65,11 @@ const renderersProps = {
 };
 
 const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const sheetRef = useRef<SheetRef>(null);
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const colors = useColors();
+  const { base, tags } = useMemo(() => htmlStyles(colors), [colors]);
   const [title, setTitle] = useState("");
   const [html, setHtml] = useState("");
 
@@ -86,53 +85,38 @@ const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
         .where(eq(episodes.id, Number(episodeId)));
 
       if (episode) {
-        setTitle(episode.title ?? "Show Notes");
+        setTitle(episode.title ?? "Show notes");
         setHtml(episode.content_encoded ?? episode.description ?? "");
       }
       requestAnimationFrame(() => sheetRef.current?.present());
     },
   }));
 
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.55} />
-    ),
-    [],
-  );
-
   const contentWidth = width - 32;
 
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={["60%", "92%"]}
-      enablePanDownToClose
-      backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f172a" }}
-      handleIndicatorStyle={{ backgroundColor: "#475569" }}
-      animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
-    >
+    <Sheet ref={sheetRef} snapPoints={["60%", "92%"]}>
       <BottomSheetScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 32 }}
       >
         <View className="py-3 mb-2">
-          <Text type="heading" numberOfLines={3}>{title}</Text>
+          <Text type="heading" className="text-2xl">{title}</Text>
         </View>
 
         {html ? (
           <RenderHtml
             contentWidth={contentWidth}
             source={{ html }}
-            baseStyle={baseStyle}
-            tagsStyles={tagsStyles}
+            baseStyle={base}
+            tagsStyles={tags}
             renderersProps={renderersProps}
             defaultTextProps={{ selectable: true }}
           />
         ) : (
-          <Text type="subtitle">No show notes available.</Text>
+          <Text type="subtitle">This episode has no show notes</Text>
         )}
       </BottomSheetScrollView>
-    </BottomSheetModal>
+    </Sheet>
   );
 });
 

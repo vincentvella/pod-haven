@@ -10,6 +10,7 @@ export function useBookmarks(episodeDbId: number) {
       .from(bookmarks)
       .where(eq(bookmarks.episodeDbId, episodeDbId))
       .orderBy(desc(bookmarks.position)),
+    [episodeDbId],
   );
 }
 
@@ -43,6 +44,7 @@ export function useAllBookmarks(limit = 100) {
       .leftJoin(podcasts, eq(episodes.podcastId, podcasts.id))
       .orderBy(desc(bookmarks.createdAt))
       .limit(limit),
+    [limit],
   );
 }
 

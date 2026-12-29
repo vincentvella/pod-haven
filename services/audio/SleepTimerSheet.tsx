@@ -1,133 +1,76 @@
-import { forwardRef, useImperativeHandle, useRef, useCallback } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import { View } from "react-native";
-import { Text } from "@/components/Text";
-import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
-import {
-  BottomSheetModal,
-  BottomSheetView,
-  BottomSheetBackdrop,
-} from "@gorhom/bottom-sheet";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { BottomSheetView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button } from "@/components/Button";
+import { Pressable } from "@/components/Pressable";
+import { Sheet, SheetRef } from "@/components/Sheet";
+import { Text } from "@/components/Text";
+import { useColors } from "@/services/theme/useColors";
+import { formatTime } from "@/utils/time";
+import { setSleepTimer, sleepIn, useSleepTimer } from "./sleepTimer";
 
-export type SleepMode = "timer" | "endOfEpisode" | null;
+const PRESETS = [15, 30, 45, 60];
 
-export type SleepPickSelection =
-  | { kind: "off" }
-  | { kind: "timer"; minutes: number }
-  | { kind: "endOfEpisode" };
-
-export type SleepTimerSheetRef = {
-  open: (args: { mode: SleepMode; remainingSeconds: number | null }) => void;
-};
-
-type Props = { onSelect: (sel: SleepPickSelection) => void };
-
-const PRESETS = [15, 30, 45, 60] as const;
-
-function formatMinutes(s: number) {
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${String(r).padStart(2, "0")}`;
+/** "14:59" left, "End" for the end of the episode, or null when off. */
+export function useSleepLabel() {
+  const timer = useSleepTimer();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (timer.mode !== "timer") return;
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [timer]);
+  if (timer.mode === "off") return null;
+  return timer.mode === "endOfEpisode" ? "End" : formatTime((timer.endsAt - Date.now()) / 1000);
 }
 
-const SleepTimerSheet = forwardRef<SleepTimerSheetRef, Props>(({ onSelect }, ref) => {
-  const sheetRef = useRef<BottomSheetModal>(null);
-  const { bottom } = useSafeAreaInsets();
-  const currentRef = useRef<{ mode: SleepMode; remainingSeconds: number | null }>({
-    mode: null,
-    remainingSeconds: null,
-  });
-
-  useImperativeHandle(ref, () => ({
-    open: (args) => {
-      currentRef.current = args;
-      requestAnimationFrame(() => sheetRef.current?.present());
-    },
-  }));
-
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.55} />
-    ),
-    [],
-  );
-
-  const pick = (sel: SleepPickSelection) => {
-    sheetRef.current?.dismiss();
-    onSelect(sel);
-  };
-
-  const { mode, remainingSeconds } = currentRef.current;
-  const activeTimerMinutes =
-    mode === "timer" && remainingSeconds !== null ? Math.ceil(remainingSeconds / 60) : null;
-
+function Option({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const colors = useColors();
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      enableDynamicSizing
-      enablePanDownToClose
-      backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f172a" }}
-      handleIndicatorStyle={{ backgroundColor: "#475569" }}
-      animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      className="flex-row items-center justify-between min-h-[48px] py-3 border-b border-line"
     >
-      <BottomSheetView style={{ paddingHorizontal: 16, paddingBottom: bottom + 16, paddingTop: 8 }}>
-        <View className="flex-row items-center justify-between mb-3">
-          <Text type="heading">Sleep Timer</Text>
-          {mode === "timer" && remainingSeconds !== null ? (
-            <Text type="subtitle" className="text-indigo-300 font-mono">
-              {formatMinutes(remainingSeconds)}
-            </Text>
-          ) : mode === "endOfEpisode" ? (
-            <Text type="subtitle" className="text-indigo-300">End of episode</Text>
-          ) : null}
-        </View>
+      <Text type="title">{label}</Text>
+      {selected && <Ionicons name="checkmark" color={colors.moss} size={20} />}
+    </Pressable>
+  );
+}
 
-        <View className="gap-2">
-          {PRESETS.map((m) => {
-            const isActive = activeTimerMinutes === m;
-            return (
-              <Pressable
-                key={m}
-                onPress={() => pick({ kind: "timer", minutes: m })}
-                className={`flex-row items-center justify-between rounded-2xl px-4 py-3 ${
-                  isActive ? "bg-indigo-500/30" : "bg-slate-800"
-                }`}
-              >
-                <Text type="title" className={isActive ? "text-indigo-300" : ""}>
-                  {m} minutes
-                </Text>
-                {isActive && <TabBarIcon name="checkmark" color="#a5b4fc" size={18} />}
-              </Pressable>
-            );
-          })}
-
-          <Pressable
-            onPress={() => pick({ kind: "endOfEpisode" })}
-            className={`flex-row items-center justify-between rounded-2xl px-4 py-3 ${
-              mode === "endOfEpisode" ? "bg-indigo-500/30" : "bg-slate-800"
-            }`}
-          >
-            <Text type="title" className={mode === "endOfEpisode" ? "text-indigo-300" : ""}>
-              End of episode
-            </Text>
-            {mode === "endOfEpisode" && <TabBarIcon name="checkmark" color="#a5b4fc" size={18} />}
-          </Pressable>
-
-          {mode !== null && (
-            <Pressable
-              onPress={() => pick({ kind: "off" })}
-              className="flex-row items-center justify-center rounded-2xl px-4 py-3 bg-red-500/20 mt-2"
-            >
-              <Text type="title" className="text-red-400">Cancel timer</Text>
-            </Pressable>
-          )}
-        </View>
+export const SleepTimerSheet = forwardRef<SheetRef>(function SleepTimerSheet(_, ref) {
+  const { bottom } = useSafeAreaInsets();
+  const timer = useSleepTimer();
+  const close = () => {
+    if (ref && "current" in ref) ref.current?.dismiss();
+  };
+  return (
+    <Sheet ref={ref}>
+      <BottomSheetView style={{ paddingHorizontal: 20, paddingBottom: bottom + 16, paddingTop: 8 }}>
+        <Text type="heading" className="mb-2">Sleep timer</Text>
+        {PRESETS.map((m) => (
+          <Option
+            key={m}
+            label={`${m} minutes`}
+            selected={timer.mode === "timer" && timer.minutes === m}
+            onPress={() => { sleepIn(m); close(); }}
+          />
+        ))}
+        <Option
+          label="End of episode"
+          selected={timer.mode === "endOfEpisode"}
+          onPress={() => { setSleepTimer({ mode: "endOfEpisode" }); close(); }}
+        />
+        {timer.mode !== "off" && (
+          <View className="mt-4">
+            <Button label="Turn off" onPress={() => { setSleepTimer({ mode: "off" }); close(); }} />
+          </View>
+        )}
       </BottomSheetView>
-    </BottomSheetModal>
+    </Sheet>
   );
 });
-
-export default SleepTimerSheet;

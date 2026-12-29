@@ -1,14 +1,13 @@
-import { forwardRef, useImperativeHandle, useRef, useState, useCallback } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState, useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
 import {
-  BottomSheetModal,
   BottomSheetFlatList,
   BottomSheetScrollView,
-  BottomSheetBackdrop,
+  type BottomSheetFlatListMethods,
 } from "@gorhom/bottom-sheet";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { Sheet, type SheetRef } from "@/components/Sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TrackPlayer, { useProgress } from "react-native-track-player";
 import { db } from "@/db/db";
@@ -30,7 +29,7 @@ function renderLinkifiedText(body: string) {
     parts.push(
       <Text
         key={`${m.index}-${url}`}
-        className="text-indigo-300 underline"
+        className="text-moss underline"
         onPress={(e) => {
           e.stopPropagation?.();
           WebBrowser.openBrowserAsync(url).catch(() => {});
@@ -100,17 +99,34 @@ async function fetchTranscript(url: string): Promise<ParsedTranscript> {
   return { kind: "plain", text: stripHtml(text) };
 }
 
-function SegmentsList({ segments }: { segments: Segment[] }) {
+function SegmentsList({ segments, open }: { segments: Segment[]; open: boolean }) {
   const { position } = useProgress(500);
   const { bottom } = useSafeAreaInsets();
+  const listRef = useRef<BottomSheetFlatListMethods>(null);
+  const opened = useRef(false);
 
   const activeIndex = segments.reduce((best, seg, i) => {
     if (seg.startTime != null && seg.startTime <= position) return i;
     return best;
   }, -1);
 
+  // Open at the line being spoken, once. The sheet blocks scrolling until it is fully open,
+  // so it has a single height
+  useEffect(() => {
+    if (!open || opened.current || activeIndex < 1) return;
+    opened.current = true;
+    const scroll = () => listRef.current?.scrollToIndex({ index: activeIndex, viewPosition: 0.3, animated: false });
+    const id = setTimeout(scroll, 100);
+    return () => clearTimeout(id);
+  }, [open, activeIndex >= 1]);
+
   return (
     <BottomSheetFlatList
+      ref={listRef}
+      onScrollToIndexFailed={({ index, averageItemLength }) => {
+        listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+        setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: false }), 100);
+      }}
       data={segments}
       keyExtractor={(_, i) => String(i)}
       contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom + 24 }}
@@ -127,15 +143,14 @@ function SegmentsList({ segments }: { segments: Segment[] }) {
           <Pressable
             onPress={() => { if (canSeek) TrackPlayer.seekTo(item.startTime!); }}
             disabled={!canSeek}
-            className={`rounded-2xl px-4 py-2 ${isActive ? "bg-slate-700" : ""}`}
+            className={`rounded-xl px-3 py-2 ${isActive ? "bg-raised" : ""}`}
           >
             {item.speaker ? (
               <Text type="subtitle" className="text-xs mb-1">{item.speaker}</Text>
             ) : null}
             <Text
               type={isActive ? "title" : "body"}
-              className={isActive ? "text-white" : ""}
-            >
+                          >
               {renderLinkifiedText(item.body)}
             </Text>
           </Pressable>
@@ -158,9 +173,10 @@ function PlainText({ text }: { text: string }) {
 }
 
 const TranscriptSheet = forwardRef<TranscriptSheetRef>((_, ref) => {
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const sheetRef = useRef<SheetRef>(null);
   const [parsed, setParsed] = useState<ParsedTranscript | null>(null);
   const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
 
   useImperativeHandle(ref, () => ({
@@ -197,40 +213,25 @@ const TranscriptSheet = forwardRef<TranscriptSheetRef>((_, ref) => {
     },
   }));
 
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.55} />
-    ),
-    [],
-  );
-
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={["50%", "90%"]}
-      enablePanDownToClose
-      backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f172a" }}
-      handleIndicatorStyle={{ backgroundColor: "#475569" }}
-      animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
-    >
+    <Sheet ref={sheetRef} snapPoints={["90%"]} onOpen={setOpen}>
       {loading ? (
         <View className="items-center py-12">
-          <ActivityIndicator color="white" />
+          <ActivityIndicator />
         </View>
       ) : unavailable ? (
         <View className="px-6 py-12 items-center gap-2">
           <Text type="heading">Transcript</Text>
           <Text type="subtitle" className="text-center mt-2">
-            This episode doesn't have a transcript available.
+            Couldn't load the transcript
           </Text>
         </View>
       ) : parsed?.kind === "segments" ? (
-        <SegmentsList segments={parsed.segments} />
+        <SegmentsList segments={parsed.segments} open={open} />
       ) : parsed?.kind === "plain" ? (
         <PlainText text={parsed.text} />
       ) : null}
-    </BottomSheetModal>
+    </Sheet>
   );
 });
 

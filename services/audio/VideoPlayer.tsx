@@ -2,13 +2,10 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useEffect, useRef } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/Text";
-import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
+import { IconButton } from "@/components/IconButton";
 import TrackPlayer from "react-native-track-player";
 import { saveEpisodeProgress } from "./progressHandlers";
 import { markEpisodeAsListened } from "./progressHandlers";
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from "react-native-reanimated";
-import { spring } from "@/constants/springs";
 
 type Props = {
   uri: string;
@@ -53,7 +50,7 @@ export function VideoPlayer({ uri, episodeId, title, artist, savedProgress, onCl
   return (
     <View
       style={{ position: "absolute", bottom: 8, left: 8, right: 8, zIndex: 20 }}
-      className="bg-slate-900 rounded-2xl overflow-hidden border border-slate-700"
+      className="bg-card rounded-2xl overflow-hidden border border-line"
     >
       <VideoView
         player={player}
@@ -66,16 +63,7 @@ export function VideoPlayer({ uri, episodeId, title, artist, savedProgress, onCl
           <Text type="title" numberOfLines={1}>{title}</Text>
           <Text type="subtitle" numberOfLines={1}>{artist}</Text>
         </View>
-        <Pressable
-          activeScale={0.85}
-          hitSlop={12}
-          onPress={() => {
-            player.pause();
-            onClose();
-          }}
-        >
-          <TabBarIcon name="close-circle" color="#9ca3af" size={28} />
-        </Pressable>
+        <IconButton icon="close" label="Close video" onPress={() => { player.pause(); onClose(); }} />
       </View>
     </View>
   );

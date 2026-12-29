@@ -49,8 +49,8 @@ export function useListeningStats() {
   return {
     totalEpisodes,
     weekEpisodes: thisWeek.length,
-    totalHours: Math.floor(totalSeconds / 3600),
-    weekMinutes: Math.floor(weekSeconds / 60),
+    totalSeconds,
+    weekSeconds,
     topPodcast,
   };
 }

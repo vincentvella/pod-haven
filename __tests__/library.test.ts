@@ -134,3 +134,15 @@ test("a show without artwork still has a name in the queue", async () => {
   const { queueQuery } = require("@/db/hooks/episodes");
   expect((await queueQuery(5))[0].podcasts).toMatchObject({ collectionName: "a", artworkUrl600: null });
 });
+
+test("a show's page searches and filters every episode, not just the ones on screen", async () => {
+  feeds.a = feed(ep("1", 1, "New"), ep("2", 2, "Newish"), ep("3", 300, "Bird boxes"));
+  const show = subscribe("a");
+  await refreshPodcast(show);
+  raw.exec("update episodes set listened = 1 where episodeId = '1'");
+  const { episodesQuery } = require("@/db/hooks/episodes");
+  const titles = async (...args: any[]) => (await episodesQuery(show.id, ...args)).map((e: any) => e.title);
+  expect(await titles(1, true, "")).toEqual(["Newish"]);
+  expect(await titles(1, true, "bird")).toEqual(["Bird boxes"]);
+  expect(await titles(5, false, "")).toEqual(["New", "Newish", "Bird boxes"]);
+});

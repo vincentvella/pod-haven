@@ -1,14 +1,13 @@
-import { forwardRef, useImperativeHandle, useRef, useState, useCallback } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { formatTime } from "@/utils/time";
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
-import { TabBarIcon } from "@/components/navigation/TabBarIcon";
+import { Doorway } from "@/components/Doorway";
 import {
-  BottomSheetModal,
   BottomSheetFlatList,
-  BottomSheetBackdrop,
 } from "@gorhom/bottom-sheet";
-import type { BottomSheetBackdropProps } from "@gorhom/bottom-sheet";
+import { Sheet, type SheetRef } from "@/components/Sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TrackPlayer, { useProgress } from "react-native-track-player";
 import { db } from "@/db/db";
@@ -26,15 +25,6 @@ type Chapter = {
 
 // Module-level cache so we don't re-fetch on every open
 const chaptersCache = new Map<string, Chapter[]>();
-
-function formatTime(seconds: number) {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-    : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
 
 function ChaptersList({ chapters }: { chapters: Chapter[] }) {
   const { position } = useProgress(500);
@@ -54,30 +44,31 @@ function ChaptersList({ chapters }: { chapters: Chapter[] }) {
           <Text type="heading">Chapters</Text>
         </View>
       }
-      ItemSeparatorComponent={() => <View className="h-1" />}
-      renderItem={({ item, index }) => {
+            renderItem={({ item, index }) => {
         const isActive = index === activeIndex;
         return (
           <Pressable
             onPress={() => TrackPlayer.seekTo(item.startTime)}
-            className={`flex-row items-center rounded-2xl px-4 py-3 gap-3 ${
-              isActive ? "bg-slate-700" : "bg-slate-800/60"
-            }`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isActive }}
+            className="flex-row items-center min-h-[48px] py-3 gap-3 border-b border-line"
           >
             <Text
-              className={`w-12 text-xs font-mono ${isActive ? "text-green-400" : "text-gray-500"}`}
+              type="subtitle"
+              className="min-w-[56px]"
+              style={{ fontVariant: ["tabular-nums"] }}
             >
               {formatTime(item.startTime)}
             </Text>
             <Text
               type={isActive ? "title" : "body"}
-              className={isActive ? "text-white flex-1" : "flex-1"}
-              numberOfLines={1}
+              className="flex-1"
+              numberOfLines={3}
             >
               {item.title ?? `Chapter ${index + 1}`}
             </Text>
             {isActive && (
-              <TabBarIcon name="volume-medium" color="#22c55e" size={16} />
+              <Doorway size={18} lit />
             )}
           </Pressable>
         );
@@ -87,7 +78,7 @@ function ChaptersList({ chapters }: { chapters: Chapter[] }) {
 }
 
 const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
-  const sheetRef = useRef<BottomSheetModal>(null);
+  const sheetRef = useRef<SheetRef>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [loading, setLoading] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -129,23 +120,8 @@ const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
     },
   }));
 
-  const renderBackdrop = useCallback(
-    (props: BottomSheetBackdropProps) => (
-      <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} opacity={0.55} />
-    ),
-    [],
-  );
-
   return (
-    <BottomSheetModal
-      ref={sheetRef}
-      snapPoints={["50%", "90%"]}
-      enablePanDownToClose
-      backdropComponent={renderBackdrop}
-      backgroundStyle={{ backgroundColor: "#0f172a" }}
-      handleIndicatorStyle={{ backgroundColor: "#475569" }}
-      animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
-    >
+    <Sheet ref={sheetRef} snapPoints={["50%", "90%"]}>
       <ChaptersList chapters={chapters} />
       {loading ? (
         <View
@@ -153,7 +129,7 @@ const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
           className="items-center justify-center"
         >
-          <ActivityIndicator color="white" />
+          <ActivityIndicator />
         </View>
       ) : null}
       {unavailable ? (
@@ -163,11 +139,11 @@ const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
           className="px-6 items-center gap-2"
         >
           <Text type="subtitle" className="text-center">
-            This episode doesn't include chapter markers.
+            Couldn't load the chapters
           </Text>
         </View>
       ) : null}
-    </BottomSheetModal>
+    </Sheet>
   );
 });
 
