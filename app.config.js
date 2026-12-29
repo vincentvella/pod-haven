@@ -1,16 +1,16 @@
 const getVariantInfo = () => {
   if (process.env.APP_VARIANT === "production") {
-    return ["Podpocket", "com.vellapps.podhaven"];
+    return ["Podpocket", "com.vellapps.podpocket"];
   }
 
   if (process.env.APP_VARIANT === "preview") {
-    return ["Podpocket (Preview)", "com.vellapps.podhaven.preview"];
+    return ["Podpocket (Preview)", "com.vellapps.podpocket.preview"];
   }
 
-  return ["Podpocket (Development)", "com.vellapps.podhaven.dev"];
+  return ["Podpocket (Development)", "com.vellapps.podpocket.dev"];
 };
 
-// The ids, slug and scheme keep the old name so existing installs upgrade in place.
+// The slug keeps the old name because the EAS project (projectId below) is registered under it.
 const [appName, bundleId] = getVariantInfo();
 
 export default {
@@ -20,7 +20,7 @@ export default {
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/images/icon.png",
-    scheme: "pod-haven",
+    scheme: "podpocket",
     userInterfaceStyle: "automatic",
     ios: {
       supportsTablet: true,

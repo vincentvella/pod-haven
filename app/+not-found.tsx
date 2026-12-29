@@ -5,8 +5,8 @@ import { EmptyState } from "@/components/EmptyState";
 
 export default function NotFoundScreen() {
   return (
-    <View className="flex-1 bg-page">
-      <Stack.Screen options={{ title: "" }} />
+    <View className="flex-1 justify-center bg-page">
+      <Stack.Screen options={{ headerShown: false }} />
       <EmptyState title="Nothing lives at this address">
         <Button label="Go to your queue" onPress={() => router.replace("/(tabs)/your-queue")} />
       </EmptyState>

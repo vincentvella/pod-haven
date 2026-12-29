@@ -1,9 +1,9 @@
 {
-  "name": "pod-haven",
+  "name": "podpocket",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "start": "expo start -d --scheme pod-haven",
+    "start": "expo start -d --scheme podpocket",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
