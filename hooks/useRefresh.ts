@@ -18,7 +18,6 @@ function setState(next: State) {
 }
 
 async function refreshAll(): Promise<Podcast[]> {
-  setState({ ...state, refreshing: true });
   let failed: Podcast[] = [];
   try {
     failed = await refreshPodcasts(await db.select().from(podcasts));
@@ -33,13 +32,15 @@ async function refreshAll(): Promise<Podcast[]> {
 /** Refreshes the given podcasts, or the whole library. Returns the ones that couldn't be reached. */
 export function refresh(only?: Podcast[]): Promise<Podcast[]> {
   if (only) return refreshPodcasts(only);
+  setState({ ...state, refreshing: true });
   return (running ??= refreshAll());
 }
 
 const STALE_AFTER_MS = 15 * 60 * 1000;
 
 export function refreshIfStale() {
-  if (Date.now() - finishedAt > STALE_AFTER_MS) refresh().catch(() => {});
+  // Without the spinner, which would push the list down while someone is reading it
+  if (Date.now() - finishedAt > STALE_AFTER_MS) (running ??= refreshAll()).catch(() => {});
 }
 
 export function useRefresh() {
