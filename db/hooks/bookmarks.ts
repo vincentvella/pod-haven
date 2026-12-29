@@ -1,7 +1,7 @@
 import { db } from "../db";
 import { bookmarks, episodes, podcasts } from "../schema";
 import { eq, desc } from "drizzle-orm";
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { randomUUID } from "expo-crypto";
 import { record } from "@/sync/account";
 import { feedKey } from "@/sync/rules";

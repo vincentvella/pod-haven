@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Share, View } from "react-native";
 import { router, useGlobalSearchParams, useNavigation } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { eq } from "drizzle-orm";
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { useActiveTrack, useIsPlaying } from "react-native-track-player";
 import { setPodcastFolder } from "@/api/folders";
 import { dismissEpisodesOlderThan } from "@/api/podcasts";

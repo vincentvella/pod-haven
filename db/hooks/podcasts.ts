@@ -1,4 +1,4 @@
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { podcasts } from "../schema";
 import { db } from "../db";
 

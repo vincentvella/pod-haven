@@ -1,7 +1,7 @@
 import { episodes, podcasts } from "../schema";
 import { db } from "../db";
 import { and, asc, desc, eq, isNotNull, like } from "drizzle-orm";
-import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { addDatabaseChangeListener } from "expo-sqlite";
 import { useEffect, useRef, useState } from "react";
 
