@@ -1,4 +1,5 @@
-import { DatabaseSync } from "node:sqlite";
+// Typed by hand: the installed @types/node is older than the Node that runs the tests
+const { DatabaseSync } = require("node:sqlite") as { DatabaseSync: new (path: string, options: object) => any };
 
 /** The few calls Drizzle's expo-sqlite driver makes, answered by Node's SQLite. */
 export function openTestDatabase() {
