@@ -1,3 +1,5 @@
+import { decodeEntities, parseAttributes } from "./xml";
+
 export interface RssItem {
   id: string | null;
   title: string | null;
@@ -14,119 +16,126 @@ export interface RssItem {
   transcriptUrl: string | null;
 }
 
-function getTagContent(xml: string, tag: string): string | null {
-  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(
-    `<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`,
-    "i",
-  );
-  const m = xml.match(re);
-  if (!m) return null;
-  const v = m[1].trim();
-  const cdata = v.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/s);
-  return (cdata ? cdata[1] : v) || null;
+export type RssChannel = {
+  title: string | null;
+  author: string | null;
+  artworkUrl: string | null;
+};
+
+const FETCH_TIMEOUT_MS = 20_000;
+
+/** Raw text of a tag. HTML inside CDATA is already literal; elsewhere it is escaped once. */
+function getTag(xml: string, tag: string): { value: string; cdata: boolean } | null {
+  const m = xml.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
+  const v = m?.[1].trim();
+  if (!v) return null;
+  const cdata = v.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/);
+  const value = cdata ? cdata[1].trim() : v;
+  return value ? { value, cdata: !!cdata } : null;
+}
+
+// Publishers often escape inside CDATA too, so plain text is always decoded.
+function getText(xml: string, tag: string): string | null {
+  const t = getTag(xml, tag);
+  return t && decodeEntities(t.value);
+}
+
+function getHtml(xml: string, tag: string): string | null {
+  const t = getTag(xml, tag);
+  return t && (t.cdata ? t.value : decodeEntities(t.value));
 }
 
 function parseDate(s: string | null): number | null {
-  if (!s) return null;
-  const d = new Date(s);
-  return isNaN(d.getTime()) ? null : d.getTime();
+  const time = s ? new Date(s).getTime() : NaN;
+  return isNaN(time) ? null : time;
 }
 
-function parseEnclosures(
-  itemXml: string,
-): { url: string; length: string; type: string }[] | null {
-  const re = /<enclosure([^>]*?)(?:\s*\/>|>)/gi;
-  const results: { url: string; length: string; type: string }[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(itemXml)) !== null) {
-    const attrs = m[1];
-    const url = attrs.match(/url="([^"]*)"/i)?.[1] ?? "";
-    const length = attrs.match(/length="([^"]*)"/i)?.[1] ?? "";
-    const type = attrs.match(/type="([^"]*)"/i)?.[1] ?? "";
-    if (url) results.push({ url, length, type });
-  }
-  return results.length ? results : null;
+function tagAttributes(xml: string, tag: string): Record<string, string>[] {
+  const re = new RegExp(`<${tag}\\s(?:[^>"']|"[^"]*"|'[^']*')*>`, "gi");
+  return (xml.match(re) ?? []).map(parseAttributes);
 }
 
-function parsePodcastChaptersUrl(itemXml: string): string | null {
-  const re = /<podcast:chapters[^>]+url="([^"]+)"/i;
-  return itemXml.match(re)?.[1] ?? null;
+function parseEnclosures(itemXml: string): RssItem["enclosures"] {
+  const found = tagAttributes(itemXml, "enclosure")
+    .filter((a) => a.url)
+    .map((a) => ({ url: a.url, length: a.length ?? "", type: a.type ?? "" }));
+  return found.length ? found : null;
 }
 
 // Prefer JSON/SRT/VTT/plain; return the first viable transcript URL.
-function parsePodcastTranscriptUrl(itemXml: string): string | null {
-  const re = /<podcast:transcript([^>]+)\/?>/gi;
+function parseTranscriptUrl(itemXml: string): string | null {
   const preferred = ["application/json", "application/srt", "text/vtt", "text/plain", "text/html"];
-  const found: { url: string; type: string }[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(itemXml)) !== null) {
-    const attrs = m[1];
-    const url = attrs.match(/url="([^"]+)"/i)?.[1];
-    const type = attrs.match(/type="([^"]+)"/i)?.[1] ?? "";
-    if (url) found.push({ url, type: type.toLowerCase() });
-  }
-  if (!found.length) return null;
-  for (const p of preferred) {
-    const hit = found.find((f) => f.type === p);
+  const found = tagAttributes(itemXml, "podcast:transcript").filter((a) => a.url);
+  for (const type of preferred) {
+    const hit = found.find((a) => a.type?.toLowerCase() === type);
     if (hit) return hit.url;
   }
-  return found[0].url;
+  return found[0]?.url ?? null;
 }
 
-function parseItem(itemXml: string): RssItem {
-  const pubDate = getTagContent(itemXml, "pubDate");
-  const created = parseDate(pubDate);
+/**
+ * The episode's id within its feed: its guid, or its audio address without one.
+ * Kept exactly as written in the feed, because saved episodes are matched on it.
+ */
+export function parseItemId(itemXml: string): string | null {
+  return (
+    getTag(itemXml, "guid")?.value ??
+    itemXml.match(/<enclosure\s[^>]*?url\s*=\s*["']([^"']+)["']/i)?.[1] ??
+    null
+  );
+}
+
+export function parseItem(itemXml: string): RssItem {
+  const created = parseDate(getText(itemXml, "pubDate"));
   return {
-    id: getTagContent(itemXml, "guid"),
-    title: getTagContent(itemXml, "title"),
-    description: getTagContent(itemXml, "description"),
-    content_encoded: getTagContent(itemXml, "content:encoded"),
-    link: getTagContent(itemXml, "link"),
+    id: parseItemId(itemXml),
+    title: getText(itemXml, "title"),
+    description: getHtml(itemXml, "description"),
+    content_encoded: getHtml(itemXml, "content:encoded"),
+    link: getText(itemXml, "link"),
     published: created,
     created,
-    category: getTagContent(itemXml, "category"),
+    category: getText(itemXml, "category"),
     enclosures: parseEnclosures(itemXml),
-    itunes_duration: getTagContent(itemXml, "itunes:duration"),
-    itunes_episode_type: getTagContent(itemXml, "itunes:episodeType"),
-    chaptersUrl: parsePodcastChaptersUrl(itemXml),
-    transcriptUrl: parsePodcastTranscriptUrl(itemXml),
+    itunes_duration: getText(itemXml, "itunes:duration"),
+    itunes_episode_type: getText(itemXml, "itunes:episodeType"),
+    chaptersUrl: tagAttributes(itemXml, "podcast:chapters")[0]?.url ?? null,
+    transcriptUrl: parseTranscriptUrl(itemXml),
   };
 }
 
-export async function* parseFeedItems(
-  feedUrl: string,
-  newerThan?: number,
-): AsyncGenerator<RssItem> {
-  const response = await fetch(feedUrl);
-  if (!response.ok) throw new Error(`HTTP ${response.status} fetching feed`);
-  const xml = await response.text();
+export function parseChannel(xml: string): RssChannel {
+  const firstItem = xml.search(/<item[\s>]/);
+  const head = firstItem === -1 ? xml : xml.slice(0, firstItem);
+  const image = head.match(/<image[\s>][\s\S]*?<\/image>/i)?.[0] ?? "";
+  return {
+    title: getText(head.replace(image, ""), "title"),
+    author: getText(head, "itunes:author"),
+    artworkUrl: tagAttributes(head, "itunes:image")[0]?.href ?? getText(image, "url"),
+  };
+}
 
-  let pos = 0;
+export function* splitItems(xml: string): Generator<string> {
+  const open = /<item[\s>]/g;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(xml))) {
+    const end = xml.indexOf("</item>", m.index);
+    if (end === -1) return;
+    yield xml.slice(m.index, end + 7);
+    open.lastIndex = end + 7;
+  }
+}
 
-  while (true) {
-    const plain = xml.indexOf("<item>", pos);
-    const withAttrs = xml.indexOf("<item ", pos);
-    let start =
-      plain === -1
-        ? withAttrs
-        : withAttrs === -1
-          ? plain
-          : Math.min(plain, withAttrs);
-    if (start === -1) break;
-
-    const end = xml.indexOf("</item>", start);
-    if (end === -1) break;
-
-    const itemXml = xml.slice(start, end + 7);
-    const item = parseItem(itemXml);
-
-    // RSS feeds are newest-first; stop once we hit the cutoff
-    if (newerThan !== undefined && item.created !== null && item.created <= newerThan) {
-      break;
-    }
-
-    yield item;
-    pos = end + 7;
+export async function fetchFeed(feedUrl: string): Promise<string> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(feedUrl, { signal: abort.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status} fetching feed`);
+    const xml = await response.text();
+    if (!/<channel[\s>]/i.test(xml)) throw new Error("Not a podcast feed");
+    return xml;
+  } finally {
+    clearTimeout(timer);
   }
 }

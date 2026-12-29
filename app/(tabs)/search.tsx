@@ -1,4 +1,4 @@
-import { ActivityIndicator, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, TextInput, View } from "react-native";
 import { Text } from "@/components/Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { memo, useCallback, useState } from "react";
@@ -6,7 +6,9 @@ import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { Pressable } from "@/components/Pressable";
 import { usePodcasts } from "@/db/hooks/podcasts";
 import { useRefresh, Podcast } from "@/hooks/useRefresh";
-import { addPodcast, removePodcastByFeedUrl } from "@/api/podcasts";
+import { confirmRemovePodcast } from "@/utils/confirmRemovePodcast";
+import { requestNotificationPermission } from "@/services/notifications/episodeNotifications";
+import { addPodcast } from "@/api/podcasts";
 import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useTopPodcasts } from "@/hooks/useTopPodcasts";
@@ -68,7 +70,7 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: savedPodcasts } = usePodcasts();
-  const { refresh, status: refreshStatus } = useRefresh();
+  const { refresh } = useRefresh();
   const { podcasts: topPodcasts, loading: topLoading } = useTopPodcasts();
   const {
     searches: recentSearches,
@@ -92,6 +94,7 @@ export default function SearchScreen() {
         addSearch(query.trim());
         const uniquePodcasts = (data.results as Podcast[]).filter(
           (podcast, index, self) =>
+            podcast.feedUrl &&
             index === self.findIndex((t) => t.feedUrl === podcast.feedUrl),
         );
         setResults(uniquePodcasts);
@@ -115,23 +118,23 @@ export default function SearchScreen() {
     async (podcast: Podcast) => {
       setSettingPodcast(podcast);
       try {
-        const inserted = await addPodcast(podcast);
-        if (inserted) await refresh([inserted]);
+        const inserted = addPodcast(podcast);
+        if (!inserted) return;
+        const failed = await refresh([inserted]);
+        if (failed.length) {
+          Alert.alert(
+            "No episodes yet",
+            `${podcast.collectionName} is in your library, but its episodes couldn't be loaded. Pull down in Library to try again.`,
+          );
+        } else {
+          await requestNotificationPermission();
+        }
       } finally {
         setSettingPodcast(undefined);
       }
     },
     [refresh],
   );
-
-  const removePodcastFromLibrary = useCallback(async (podcast: Podcast) => {
-    setSettingPodcast(podcast);
-    try {
-      await removePodcastByFeedUrl(podcast.feedUrl ?? "");
-    } finally {
-      setSettingPodcast(undefined);
-    }
-  }, []);
 
   const { top } = useSafeAreaInsets();
 
@@ -152,7 +155,7 @@ export default function SearchScreen() {
           }
           onToggleSave={() =>
             savedPodcast
-              ? removePodcastFromLibrary(item)
+              ? confirmRemovePodcast(savedPodcast.id)
               : addPodcastToLibrary(item)
           }
         />
@@ -162,7 +165,6 @@ export default function SearchScreen() {
       savedPodcasts,
       settingPodcast,
       addPodcastToLibrary,
-      removePodcastFromLibrary,
     ],
   );
 
@@ -222,7 +224,7 @@ export default function SearchScreen() {
 
   return (
     <View className="flex-1 bg-slate-950" style={{ paddingTop: top }}>
-      {refreshStatus !== "idle" && (
+      {settingPodcast && (
         <View
           style={{
             position: "absolute",
@@ -237,9 +239,7 @@ export default function SearchScreen() {
           <View className="bg-slate-800 rounded-2xl px-6 py-4 gap-3 items-center">
             <ActivityIndicator color="white" />
             <Text type="subtitle">
-              {refreshStatus === "saving"
-                ? "Saving episodes…"
-                : "Fetching episodes…"}
+              Fetching episodes…
             </Text>
           </View>
         </View>

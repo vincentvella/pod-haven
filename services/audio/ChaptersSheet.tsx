@@ -106,7 +106,7 @@ const ChaptersSheet = forwardRef<ChaptersSheetRef>((_, ref) => {
       const [episode] = await db
         .select({ chaptersUrl: episodes.chaptersUrl })
         .from(episodes)
-        .where(eq(episodes.episodeId, episodeId));
+        .where(eq(episodes.id, Number(episodeId)));
 
       if (!episode?.chaptersUrl) {
         setUnavailable(true);

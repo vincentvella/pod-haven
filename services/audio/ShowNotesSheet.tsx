@@ -83,7 +83,7 @@ const ShowNotesSheet = forwardRef<ShowNotesSheetRef>((_, ref) => {
           content_encoded: episodes.content_encoded,
         })
         .from(episodes)
-        .where(eq(episodes.episodeId, episodeId));
+        .where(eq(episodes.id, Number(episodeId)));
 
       if (episode) {
         setTitle(episode.title ?? "Show Notes");

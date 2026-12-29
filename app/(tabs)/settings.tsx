@@ -3,15 +3,14 @@ import { Pressable } from "@/components/Pressable";
 import { ActivityIndicator, View, ScrollView, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSettings, SPEED_STEPS, SKIP_INTERVAL_STEPS } from "@/hooks/useSettings";
-import { episodes, podcasts } from "@/db/schema";
-import { db } from "@/db/db";
 import { reloadAsync } from "expo-updates";
 import Updates from "@/services/updates/Updates";
 import { importOpml, exportOpml } from "@/services/opml/opml";
-import { addPodcast } from "@/api/podcasts";
+import { addPodcast, removeEverything } from "@/api/podcasts";
 import { useRefresh } from "@/hooks/useRefresh";
 import { useListeningStats } from "@/hooks/useListeningStats";
 import { useState } from "react";
+import TrackPlayer from "react-native-track-player";
 
 function SettingRow({
   label,
@@ -81,15 +80,24 @@ export default function SettingsScreen() {
     setImporting(true);
     try {
       const entries = await importOpml();
-      if (!entries.length) return;
-      const inserted = await Promise.all(
-        entries.map((e) =>
-          addPodcast({ feedUrl: e.feedUrl, collectionName: e.title } as any).catch(() => null),
-        ),
+      if (!entries) return;
+      if (!entries.length) {
+        Alert.alert("Nothing to import", "No podcasts were found in that file.");
+        return;
+      }
+      const added = entries.flatMap(
+        (e) => addPodcast({ feedUrl: e.feedUrl, collectionName: e.title }) ?? [],
       );
-      const valid = inserted.filter(Boolean) as NonNullable<typeof inserted[0]>[];
-      if (valid.length) await refresh(valid);
-      Alert.alert("Import complete", `Added ${valid.length} podcast${valid.length !== 1 ? "s" : ""}.`);
+      const failed = added.length ? await refresh(added) : [];
+      const already = entries.length - added.length;
+      Alert.alert(
+        "Import complete",
+        [
+          `Added ${added.length} podcast${added.length !== 1 ? "s" : ""}.`,
+          already && `${already} already in your library.`,
+          failed.length && `Couldn't load episodes for ${failed.map((p) => p.collectionName ?? p.feedUrl).join(", ")}.`,
+        ].filter(Boolean).join(" "),
+      );
     } catch {
       Alert.alert("Import failed", "Could not read the OPML file.");
     } finally {
@@ -109,16 +117,16 @@ export default function SettingsScreen() {
   const resetDb = () => {
     Alert.alert(
       "Reset Database",
-      "This will delete all podcasts and episodes. This cannot be undone.",
+      "This will delete all podcasts, episodes, bookmarks and downloads. This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
           text: "Reset",
           style: "destructive",
           onPress: async () => {
-            await db.delete(episodes);
-            await db.delete(podcasts);
-            reloadAsync();
+            await TrackPlayer.reset();
+            removeEverything();
+            reloadAsync().catch(() => {});
           },
         },
       ],

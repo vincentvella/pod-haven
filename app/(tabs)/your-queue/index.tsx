@@ -5,11 +5,8 @@ import { Pressable } from "@/components/Pressable";
 import { useReverseChronologicalUnwatchedEpisodesWithPodcastInfo } from "@/db/hooks/episodes";
 import { memo, useCallback, useState } from "react";
 import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
-import TrackPlayer from "react-native-track-player";
-import {
-  convertItemsToTracks,
-  convertItunesDuraitonToSeconds,
-} from "@/services/audio/convertEpisodesToTracks";
+import { convertItunesDuraitonToSeconds } from "@/services/audio/convertEpisodesToTracks";
+import { playEpisodes } from "@/services/audio/play";
 import { Image } from "@/components/Image";
 import { stripHtml } from "@/utils/html";
 import ProgressBar from "@/components/ProgressBar";
@@ -51,7 +48,8 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({
       <View className="p-4">
         <View className="flex-row gap-3">
           <Image
-            source={item.podcasts?.artworkUrl600 ?? ""}
+            source={item.podcasts?.artworkUrl600 || null}
+            recyclingKey={String(item.episodes.id)}
             className="w-14 h-14 rounded-xl"
             contentFit="cover"
           />
@@ -73,7 +71,7 @@ const QueueEpisodeItem = memo(function QueueEpisodeItem({
 
         <View className="flex-row items-center mt-3">
           <Text type="subtitle">
-            {new Date(item.episodes.created ?? 0).toLocaleDateString()}
+            {item.episodes.created ? new Date(item.episodes.created).toLocaleDateString() : ""}
           </Text>
           <View className="flex-1" />
           <View className="flex-row items-center gap-2">
@@ -127,7 +125,7 @@ export default function QueueScreen() {
     useReverseChronologicalUnwatchedEpisodesWithPodcastInfo(episodeLimit, settings.queueOrder);
   const loading = !loaded;
   const { top } = useSafeAreaInsets();
-  const { refresh, status } = useRefresh();
+  const { refresh, refreshing } = useRefresh();
   const { show } = useActionSheet();
   const { playVideo } = useVideoContext();
 
@@ -139,8 +137,7 @@ export default function QueueScreen() {
       if (enclosure && isVideoEnclosure(enclosure.type)) {
         playVideo({
           uri: enclosure.url,
-          episodeId: item.episodes.episodeId ?? "",
-          dbId: String(item.episodes.id),
+          episodeId: item.episodes.id,
           title: item.episodes.title ?? "",
           artist: item.podcasts?.collectionName ?? "",
           savedProgress: item.episodes.progress ?? undefined,
@@ -148,15 +145,7 @@ export default function QueueScreen() {
         return;
       }
 
-      const episodesSlice = episodes.slice(index);
-      const tracks = convertItemsToTracks(episodesSlice);
-      await TrackPlayer.reset();
-      await TrackPlayer.add(tracks);
-      const firstEpisode = episodesSlice[0];
-      if (firstEpisode.episodes.progress) {
-        await TrackPlayer.seekTo(firstEpisode.episodes.progress);
-      }
-      await TrackPlayer.play();
+      await playEpisodes(episodes.slice(index));
     },
     [episodes, playVideo],
   );
@@ -166,7 +155,7 @@ export default function QueueScreen() {
       <QueueEpisodeItem
         item={item}
         onPress={() => onPressItem(index)}
-        onMarkListened={() => markEpisodeAsListened(item.episodes.episodeId ?? "")}
+        onMarkListened={() => markEpisodeAsListened(item.episodes.id)}
         onDismiss={() => dismissEpisode(item.episodes.id)}
         onShare={() => {
           const parts = [item.episodes.title, item.episodes.link].filter(Boolean);
@@ -194,12 +183,12 @@ export default function QueueScreen() {
       <FlashList
         contentContainerStyle={{ paddingHorizontal: 12 }}
         data={episodes}
-        keyExtractor={(item) => item.episodes.episodeId ?? String(item.episodes.id)}
+        keyExtractor={(item) => String(item.episodes.id)}
         renderItem={renderItem}
         refreshControl={
           <RefreshControl
-            refreshing={status !== "idle"}
-            onRefresh={() => refresh()}
+            refreshing={refreshing}
+            onRefresh={() => { refresh(); }}
             tintColor="#fff"
           />
         }

@@ -14,7 +14,7 @@ import { useBookmarks, addBookmark, deleteBookmark } from "@/db/hooks/bookmarks"
 import TrackPlayer from "react-native-track-player";
 
 export type BookmarksSheetRef = {
-  open: (episodeId: string, episodeDbId: number) => void;
+  open: (episodeId: number) => void;
 };
 
 function formatTime(seconds: number) {
@@ -26,18 +26,18 @@ function formatTime(seconds: number) {
     : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-function BookmarksList({ episodeId, episodeDbId }: { episodeId: string; episodeDbId: number }) {
+function BookmarksList({ episodeId }: { episodeId: number }) {
   const { data: items } = useBookmarks(episodeId);
   const { bottom } = useSafeAreaInsets();
 
   const onAdd = async () => {
-    if (!episodeId || !episodeDbId) return;
+    if (!episodeId) return;
     const position = await TrackPlayer.getPosition();
     Alert.prompt(
       "Add Bookmark",
       `At ${formatTime(Math.floor(position))}`,
       async (label) => {
-        await addBookmark(episodeId, episodeDbId, Math.floor(position), label || undefined);
+        await addBookmark(episodeId, Math.floor(position), label || undefined);
       },
       "plain-text",
       "",
@@ -55,8 +55,8 @@ function BookmarksList({ episodeId, episodeDbId }: { episodeId: string; episodeD
         <Text type="heading">Bookmarks</Text>
         <Pressable
           onPress={onAdd}
-          disabled={!episodeId || !episodeDbId}
-          className={`flex-row items-center gap-1.5 bg-green-500 rounded-full px-3 py-1.5 ${(!episodeId || !episodeDbId) ? "opacity-40" : ""}`}
+          disabled={!episodeId}
+          className={`flex-row items-center gap-1.5 bg-green-500 rounded-full px-3 py-1.5 ${!episodeId ? "opacity-40" : ""}`}
         >
           <TabBarIcon name="add" color="black" size={16} />
           <Text className="text-black font-semibold text-sm">Add</Text>
@@ -92,13 +92,11 @@ function BookmarksList({ episodeId, episodeDbId }: { episodeId: string; episodeD
 
 const BookmarksSheet = forwardRef<BookmarksSheetRef>((_, ref) => {
   const sheetRef = useRef<BottomSheetModal>(null);
-  const [episodeId, setEpisodeId] = useState("");
-  const [episodeDbId, setEpisodeDbId] = useState(0);
+  const [episodeId, setEpisodeId] = useState(0);
 
   useImperativeHandle(ref, () => ({
-    open: (eid, dbId) => {
-      setEpisodeId(eid);
-      setEpisodeDbId(dbId);
+    open: (id) => {
+      setEpisodeId(id);
       // Defer present() to the next frame so the BottomSheetModal's internal
       // refs are ready; calling synchronously after setState can hit
       // "Cannot read property '__internalInstanceHandle' of null".
@@ -123,7 +121,7 @@ const BookmarksSheet = forwardRef<BookmarksSheetRef>((_, ref) => {
       handleIndicatorStyle={{ backgroundColor: "#475569" }}
       animationConfigs={{ damping: 500, stiffness: 1000, overshootClamping: true }}
     >
-      <BookmarksList episodeId={episodeId} episodeDbId={episodeDbId} />
+      <BookmarksList episodeId={episodeId} />
     </BottomSheetModal>
   );
 });

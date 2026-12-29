@@ -177,7 +177,7 @@ const TranscriptSheet = forwardRef<TranscriptSheetRef>((_, ref) => {
       const [episode] = await db
         .select({ transcriptUrl: episodes.transcriptUrl })
         .from(episodes)
-        .where(eq(episodes.episodeId, episodeId));
+        .where(eq(episodes.id, Number(episodeId)));
 
       if (!episode?.transcriptUrl) {
         setUnavailable(true);

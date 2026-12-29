@@ -8,11 +8,10 @@ import { Pressable } from "@/components/Pressable";
 import { TabBarIcon } from "@/components/navigation/TabBarIcon";
 import { useListenedEpisodes } from "@/db/hooks/episodes";
 import { useAllBookmarks, deleteBookmark } from "@/db/hooks/bookmarks";
-import TrackPlayer from "react-native-track-player";
 import { db } from "@/db/db";
 import { podcasts as podcastsTable, episodes as episodesTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { convertItemsToTracks } from "@/services/audio/convertEpisodesToTracks";
+import { playEpisodes } from "@/services/audio/play";
 
 type HistoryRow = ReturnType<typeof useListenedEpisodes>["data"][number];
 type BookmarkRow = ReturnType<typeof useAllBookmarks>["data"][number];
@@ -48,7 +47,8 @@ const HistoryItem = memo(function HistoryItem({
   return (
     <Pressable onPress={onPress} className="flex-row items-center bg-slate-800 rounded-2xl px-3 py-3 gap-3">
       <Image
-        source={item.podcasts?.artworkUrl600 ?? ""}
+        source={item.podcasts?.artworkUrl600 || null}
+        recyclingKey={String(item.episodes.id)}
         className="w-12 h-12 rounded-xl"
         contentFit="cover"
       />
@@ -75,7 +75,8 @@ const BookmarkItem = memo(function BookmarkItem({
   return (
     <Pressable onPress={onPress} className="flex-row items-center bg-slate-800 rounded-2xl px-3 py-3 gap-3">
       <Image
-        source={item.podcast?.artworkUrl600 ?? ""}
+        source={item.podcast?.artworkUrl600 || null}
+        recyclingKey={String(item.bookmark.id)}
         className="w-12 h-12 rounded-xl"
         contentFit="cover"
       />
@@ -134,39 +135,18 @@ export default function HistoryScreen() {
   const listenedLoading = listenedAt === undefined;
   const bookmarksLoading = bookmarksAt === undefined;
 
-  const onPressHistory = useCallback(async (item: HistoryRow) => {
-    const [pod] = await db
-      .select()
-      .from(podcastsTable)
-      .where(eq(podcastsTable.feedUrl, item.podcasts?.feedUrl ?? ""));
-    const [ep] = await db
+  const play = useCallback(async (episodeId: number, position?: number) => {
+    const [row] = await db
       .select()
       .from(episodesTable)
-      .where(eq(episodesTable.id, item.episodes.id));
-    if (!pod || !ep) return;
-    const tracks = convertItemsToTracks([{ episodes: ep, podcasts: pod }]);
-    await TrackPlayer.reset();
-    await TrackPlayer.add(tracks);
-    await TrackPlayer.play();
+      .innerJoin(podcastsTable, eq(episodesTable.podcastId, podcastsTable.id))
+      .where(eq(episodesTable.id, episodeId));
+    if (row) await playEpisodes([row], position);
   }, []);
 
-  const onPressBookmark = useCallback(async (item: BookmarkRow) => {
-    if (!item.episode) return;
-    const [pod] = await db
-      .select()
-      .from(podcastsTable)
-      .where(eq(podcastsTable.feedUrl, item.podcast?.feedUrl ?? ""));
-    const [ep] = await db
-      .select()
-      .from(episodesTable)
-      .where(eq(episodesTable.id, item.episode.id));
-    if (!pod || !ep) return;
-    const tracks = convertItemsToTracks([{ episodes: ep, podcasts: pod }]);
-    await TrackPlayer.reset();
-    await TrackPlayer.add(tracks);
-    await TrackPlayer.seekTo(item.bookmark.position);
-    await TrackPlayer.play();
-  }, []);
+  const onPressHistory = (item: HistoryRow) => play(item.episodes.id);
+  const onPressBookmark = (item: BookmarkRow) =>
+    item.episode && play(item.episode.id, item.bookmark.position);
 
   const header = (
     <View className="pt-4 pb-2 gap-1">
@@ -218,7 +198,7 @@ export default function HistoryScreen() {
       <FlashList
         contentContainerStyle={{ paddingHorizontal: 12 }}
         data={listened}
-        keyExtractor={(item) => item.episodes.episodeId ?? String(item.episodes.id)}
+        keyExtractor={(item) => String(item.episodes.id)}
         renderItem={({ item }: ListRenderItemInfo<HistoryRow>) => (
           <HistoryItem item={item} onPress={() => onPressHistory(item)} />
         )}

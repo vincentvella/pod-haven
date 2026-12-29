@@ -25,7 +25,7 @@ export const SKIP_INTERVAL_STEPS = [10, 15, 30, 45];
 let cache: AppSettings | null = null;
 const listeners = new Set<(s: AppSettings) => void>();
 
-async function load(): Promise<AppSettings> {
+export async function getSettings(): Promise<AppSettings> {
   if (cache) return cache;
   try {
     const info = await FileSystem.getInfoAsync(PATH);
@@ -49,7 +49,7 @@ export function useSettings() {
   const [settings, setSettings] = useState<AppSettings>(cache ?? DEFAULTS);
 
   useEffect(() => {
-    load().then(setSettings);
+    getSettings().then(setSettings);
     listeners.add(setSettings);
     return () => { listeners.delete(setSettings); };
   }, []);

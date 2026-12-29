@@ -6,8 +6,7 @@ import { useState } from "react";
 
 type VideoState = {
   uri: string;
-  episodeId: string;
-  dbId: string;
+  episodeId: number;
   title: string;
   artist: string;
   savedProgress?: number;

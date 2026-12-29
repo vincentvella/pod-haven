@@ -12,15 +12,14 @@ import { spring } from "@/constants/springs";
 
 type Props = {
   uri: string;
-  episodeId: string;
-  dbId: string;
+  episodeId: number;
   title: string;
   artist: string;
   savedProgress?: number;
   onClose: () => void;
 };
 
-export function VideoPlayer({ uri, episodeId, dbId, title, artist, savedProgress, onClose }: Props) {
+export function VideoPlayer({ uri, episodeId, title, artist, savedProgress, onClose }: Props) {
   const { width } = useWindowDimensions();
   const player = useVideoPlayer(uri, (p) => {
     p.play();
@@ -43,10 +42,8 @@ export function VideoPlayer({ uri, episodeId, dbId, title, artist, savedProgress
   }, [player, episodeId]);
 
   useEffect(() => {
-    const sub = player.addListener("statusChange", async ({ status }) => {
-      if (status === "idle" && player.currentTime > 0) {
-        await markEpisodeAsListened(episodeId);
-      }
+    const sub = player.addListener("playToEnd", () => {
+      markEpisodeAsListened(episodeId);
     });
     return () => sub.remove();
   }, [player, episodeId]);

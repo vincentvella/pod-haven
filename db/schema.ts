@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, blob, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const podcasts = sqliteTable("podcasts", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -34,7 +34,7 @@ export const podcasts = sqliteTable("podcasts", {
   genreIds: text("genreIds", { mode: "json" }), // stringified array of genre ids
   genres: text("genres", { mode: "json" }), // stringified array of genre names
   folder: text("folder"),
-});
+}, (t) => [uniqueIndex("uq_podcasts_feedUrl").on(t.feedUrl)]);
 
 export const bookmarks = sqliteTable("bookmarks", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -75,6 +75,8 @@ export const episodes = sqliteTable("episodes", {
   transcriptUrl: text("transcriptUrl"),
 }, (t) => [
   index("idx_episodes_podcastId").on(t.podcastId),
+  // Ids are only unique within a feed: two shows can both publish an "ep-5".
+  uniqueIndex("uq_episodes_podcastId_episodeId").on(t.podcastId, t.episodeId),
   index("idx_episodes_listened_dismissed").on(t.listened, t.dismissed),
   index("idx_episodes_podcastId_created").on(t.podcastId, t.created),
 ]);

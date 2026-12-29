@@ -1,7 +1,7 @@
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { Pressable } from "@/components/Pressable";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,7 +25,7 @@ const PodcastItem = memo(function PodcastItem({ item }: { item: Podcast }) {
 });
 
 const Separator = () => <View className="h-3" />;
-const keyExtractor = (item: Podcast) => item.feedUrl ?? "";
+const keyExtractor = (item: Podcast) => String(item.id);
 
 const FOLDER_ALL = "__all__";
 const FOLDER_NONE = "__none__";
@@ -34,15 +34,8 @@ export default function HomeScreen() {
   const { top } = useSafeAreaInsets();
   const { data: savedPodcasts, updatedAt } = usePodcasts();
   const loading = updatedAt === undefined;
-  const { refresh, status } = useRefresh();
-  const hasFetchedOnMount = useRef(false);
+  const { refresh, refreshing, failed } = useRefresh();
   const [filter, setFilter] = useState<string>(FOLDER_ALL);
-
-  useEffect(() => {
-    if (hasFetchedOnMount.current || updatedAt === undefined) return;
-    hasFetchedOnMount.current = true;
-    if (savedPodcasts?.length) refresh();
-  }, [updatedAt]);
 
   const folders = useMemo(() => {
     const set = new Set<string>();
@@ -85,14 +78,19 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingHorizontal: 12 }}
         refreshControl={
           <RefreshControl
-            refreshing={status !== "idle"}
-            onRefresh={() => refresh()}
+            refreshing={refreshing}
+            onRefresh={() => { refresh(); }}
             tintColor="#fff"
           />
         }
         ListHeaderComponent={
           <View className="pt-4 pb-2 gap-3">
             <Text type="heading">Your Library</Text>
+            {failed.length > 0 && !refreshing && (
+              <Text type="subtitle">
+                Couldn't refresh {failed.map((p) => p.collectionName ?? p.feedUrl).join(", ")}.
+              </Text>
+            )}
             {folders.length > 0 && (
               <ScrollView
                 horizontal

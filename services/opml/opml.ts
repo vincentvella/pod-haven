@@ -3,25 +3,19 @@ import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 import { db } from "@/db/db";
 import { podcasts } from "@/db/schema";
+import { parseAttributes } from "@/services/rss/xml";
 
-type OpmlEntry = { title: string; feedUrl: string };
+type OpmlEntry = { title: string | null; feedUrl: string };
 
 export function parseOpml(xml: string): OpmlEntry[] {
-  const results: OpmlEntry[] = [];
-  // Match all <outline> tags that have xmlUrl attributes
-  const re = /<outline[^>]+xmlUrl="([^"]+)"[^>]*(?:text|title)="([^"]*)"[^>]*\/?>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(xml)) !== null) {
-    results.push({ feedUrl: m[1], title: m[2] });
-  }
-  // Also try reversed attribute order (title before xmlUrl)
-  const re2 = /<outline[^>]+(?:text|title)="([^"]*)"[^>]*xmlUrl="([^"]+)"[^>]*\/?>/gi;
-  while ((m = re2.exec(xml)) !== null) {
-    if (!results.find((r) => r.feedUrl === m![2])) {
-      results.push({ feedUrl: m[2], title: m[1] });
+  const entries = new Map<string, OpmlEntry>();
+  for (const [tag] of xml.matchAll(/<outline\s(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
+    const { xmlurl: feedUrl, title, text } = parseAttributes(tag);
+    if (feedUrl && !entries.has(feedUrl)) {
+      entries.set(feedUrl, { feedUrl, title: title || text || null });
     }
   }
-  return results;
+  return [...entries.values()];
 }
 
 export function buildOpml(entries: { collectionName: string | null; feedUrl: string | null }[]): string {
@@ -52,12 +46,12 @@ function escape(s: string) {
     .replace(/>/g, "&gt;");
 }
 
-export async function importOpml(): Promise<OpmlEntry[]> {
+export async function importOpml(): Promise<OpmlEntry[] | null> {
   const result = await DocumentPicker.getDocumentAsync({
     type: ["text/xml", "application/xml", "text/x-opml", "*/*"],
     copyToCacheDirectory: true,
   });
-  if (result.canceled || !result.assets?.[0]) return [];
+  if (result.canceled || !result.assets?.[0]) return null;
   const xml = await FileSystem.readAsStringAsync(result.assets[0].uri);
   return parseOpml(xml);
 }

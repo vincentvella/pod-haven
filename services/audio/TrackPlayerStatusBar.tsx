@@ -70,7 +70,7 @@ function AudioSeeker() {
           const newPosition = Math.floor(progress.duration * value);
           await TrackPlayer.seekTo(newPosition);
           const track = await TrackPlayer.getActiveTrack();
-          if (track?.id) await saveEpisodeProgress(track.id, newPosition);
+          if (track?.id) await saveEpisodeProgress(Number(track.id), newPosition);
         }}
       />
       <View className="flex-row justify-between">
@@ -98,7 +98,7 @@ export default function TrackPlayerStatusBar() {
   const chaptersRef = useRef<ChaptersSheetRef>(null);
   const transcriptRef = useRef<TranscriptSheetRef>(null);
   const sleepTimerSheetRef = useRef<SleepTimerSheetRef>(null);
-  const feedUrl = (currentTrack?.headers?.feedUrl as string | undefined) ?? "";
+  const feedUrl = (currentTrack?.feedUrl as string | undefined) ?? "";
   const activeSpeed = feedUrl && speeds[feedUrl] != null ? speeds[feedUrl] : settings.playbackSpeed;
 
   // Expanded state — shows chapters / notes / transcript / bookmarks row below the controls
@@ -127,7 +127,7 @@ export default function TrackPlayerStatusBar() {
         content_encoded: episodesTable.content_encoded,
       })
       .from(episodesTable)
-      .where(eq(episodesTable.episodeId, currentTrack.id))
+      .where(eq(episodesTable.id, Number(currentTrack.id)))
       .then((rows) => {
         const e = rows[0];
         setHasChapters(!!e?.chaptersUrl);
@@ -387,11 +387,8 @@ export default function TrackPlayerStatusBar() {
               { key: "chapters", icon: "list-outline", label: "Chapters", enabled: hasChapters && !!currentTrack?.id, onPress: () => { if (currentTrack?.id) chaptersRef.current?.open(currentTrack.id); } },
               { key: "notes", icon: "document-text-outline", label: "Notes", enabled: hasNotes && !!currentTrack?.id, onPress: () => { if (currentTrack?.id) showNotesRef.current?.open(currentTrack.id); } },
               { key: "transcript", icon: "chatbubble-ellipses-outline", label: "Transcript", enabled: hasTranscript && !!currentTrack?.id, onPress: () => { if (currentTrack?.id) transcriptRef.current?.open(currentTrack.id); } },
-              { key: "bookmarks", icon: "bookmark-outline", label: "Bookmarks", enabled: !!currentTrack?.id && !!Number(currentTrack?.headers?.id ?? 0), onPress: () => {
-                if (!currentTrack?.id) return;
-                const dbId = Number(currentTrack.headers?.id ?? 0);
-                if (!dbId) return;
-                bookmarksRef.current?.open(currentTrack.id, dbId);
+              { key: "bookmarks", icon: "bookmark-outline", label: "Bookmarks", enabled: !!currentTrack?.id, onPress: () => {
+                if (currentTrack?.id) bookmarksRef.current?.open(Number(currentTrack.id));
               } },
             ] as const).map((item) => (
               <Pressable

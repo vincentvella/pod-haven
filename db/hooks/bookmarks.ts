@@ -3,12 +3,12 @@ import { bookmarks, episodes, podcasts } from "../schema";
 import { eq, desc } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 
-export function useBookmarks(episodeId: string) {
+export function useBookmarks(episodeDbId: number) {
   return useLiveQuery(
     db
       .select()
       .from(bookmarks)
-      .where(eq(bookmarks.episodeId, episodeId))
+      .where(eq(bookmarks.episodeDbId, episodeDbId))
       .orderBy(desc(bookmarks.position)),
   );
 }
@@ -44,9 +44,13 @@ export function useAllBookmarks(limit = 100) {
   );
 }
 
-export async function addBookmark(episodeId: string, episodeDbId: number, position: number, label?: string) {
+export async function addBookmark(episodeDbId: number, position: number, label?: string) {
+  const [episode] = await db
+    .select({ episodeId: episodes.episodeId })
+    .from(episodes)
+    .where(eq(episodes.id, episodeDbId));
   await db.insert(bookmarks).values({
-    episodeId,
+    episodeId: episode?.episodeId ?? "",
     episodeDbId,
     position,
     label: label ?? null,

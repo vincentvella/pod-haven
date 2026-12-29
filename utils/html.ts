@@ -1,9 +1,7 @@
-export function stripHtml(htmlString: string): string {
-  // Regular expression to match HTML tags
-  const htmlTagPattern = /<\/?[^>]+>/gi;
+import { decodeEntities } from "@/services/rss/xml";
 
-  // Replace all HTML tags with an empty string
-  const textContent = htmlString.replace(htmlTagPattern, "");
-
-  return textContent;
+export function stripHtml(html: string): string {
+  return decodeEntities(html.replace(/<\/?[^>]+>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
 }

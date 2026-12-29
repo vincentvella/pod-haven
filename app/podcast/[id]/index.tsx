@@ -7,10 +7,8 @@ import { db } from "@/db/db";
 import { useEpisodes } from "@/db/hooks/episodes";
 import { episodes as episodesTable, podcasts } from "@/db/schema";
 import { Share } from "react-native";
-import {
-  convertItemsToTracks,
-  convertItunesDuraitonToSeconds,
-} from "@/services/audio/convertEpisodesToTracks";
+import { convertItunesDuraitonToSeconds } from "@/services/audio/convertEpisodesToTracks";
+import { addToUpNext, playEpisodes } from "@/services/audio/play";
 import { stripHtml } from "@/utils/html";
 import { FlashList, ListRenderItemInfo } from "@shopify/flash-list";
 import { eq } from "drizzle-orm";
@@ -19,9 +17,9 @@ import { useGlobalSearchParams, useNavigation, router } from "expo-router";
 import { memo, useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Image, TextInput, View } from "react-native";
 import { useActionSheet } from "@/context/ActionSheetContext";
-import TrackPlayer from "react-native-track-player";
 import { getId } from "@/utils/getId";
-import { dismissEpisodesOlderThan, removePodcast } from "@/api/podcasts";
+import { dismissEpisodesOlderThan } from "@/api/podcasts";
+import { confirmRemovePodcast } from "@/utils/confirmRemovePodcast";
 import { useSettings } from "@/hooks/useSettings";
 import { usePodcastNotifications } from "@/hooks/usePodcastNotifications";
 import { setPodcastFolder } from "@/api/folders";
@@ -50,7 +48,7 @@ const EpisodeItem = memo(function EpisodeItem({
   onShare,
 }: EpisodeItemProps) {
   const description = stripHtml(item.description ?? "<div></div>");
-  const dateStr = new Date(item.created ?? 0).toLocaleDateString();
+  const dateStr = item.created ? new Date(item.created).toLocaleDateString() : "";
   const duration = item.itunes_duration ?? "";
 
   return (
@@ -111,7 +109,7 @@ const EpisodeItem = memo(function EpisodeItem({
   );
 });
 
-const keyExtractor = (item: Episode) => item.episodeId ?? String(item.id);
+const keyExtractor = (item: Episode) => String(item.id);
 
 export default function Podcast() {
   const navigation = useNavigation();
@@ -120,6 +118,10 @@ export default function Podcast() {
   const { settings } = useSettings();
   const [episodeLimit, setEpisodeLimit] = useState(settings.episodesPerPodcast);
   const [showAll, setShowAll] = useState(false);
+  const { data: podcastData } = useLiveQuery(
+    db.select().from(podcasts).where(eq(podcasts.id, getId(id))),
+  );
+  const podcast = podcastData[0];
   const feedUrl = podcast?.feedUrl ?? "";
   const { enabled: notificationsEnabled, toggle: toggleNotifications } = usePodcastNotifications(feedUrl);
 
@@ -176,27 +178,9 @@ export default function Podcast() {
       )
     : filteredEpisodes;
   const episodesLoading = updatedAt === undefined;
-  const { data: podcastData } = useLiveQuery(
-    db.select().from(podcasts).where(eq(podcasts.id, getId(id))),
-  );
-  const podcast = podcastData[0];
 
   const onRemove = useCallback(() => {
-    Alert.alert(
-      "Remove Podcast",
-      "This will delete the podcast and all its episodes. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove Podcast",
-          style: "destructive",
-          onPress: async () => {
-            await removePodcast(getId(id));
-            router.replace("/(tabs)/home");
-          },
-        },
-      ],
-    );
+    confirmRemovePodcast(getId(id), () => router.replace("/(tabs)/home"));
   }, [id]);
 
   useEffect(() => {
@@ -213,42 +197,25 @@ export default function Podcast() {
     }
   }, [podcast, onRemove]);
 
-  const getTrackForEpisode = useCallback(
-    async (episodeId: number) => {
-      const episode = episodes.find((e) => e.id === episodeId);
-      if (!episode) return null;
-      const [pod] = await db
-        .select()
-        .from(podcasts)
-        .where(eq(podcasts.id, episode.podcastId ?? -1));
-      if (!pod) return null;
-      const tracks = convertItemsToTracks([{ episodes: episode, podcasts: pod }]);
-      return { tracks, episode };
-    },
-    [episodes],
-  );
+  const getRow = (episodeId: number) => {
+    const episode = episodes.find((e) => e.id === episodeId);
+    return episode && podcast ? { episodes: episode, podcasts: podcast } : null;
+  };
 
   const onPressItem = useCallback(
     async (episodeId: number) => {
-      const result = await getTrackForEpisode(episodeId);
-      if (!result) return;
-      await TrackPlayer.reset();
-      await TrackPlayer.add(result.tracks);
-      if (result.episode.progress) {
-        await TrackPlayer.seekTo(result.episode.progress);
-      }
-      await TrackPlayer.play();
+      const row = getRow(episodeId);
+      if (row) await playEpisodes([row]);
     },
-    [getTrackForEpisode],
+    [episodes, podcast],
   );
 
   const onAddToQueue = useCallback(
     async (episodeId: number) => {
-      const result = await getTrackForEpisode(episodeId);
-      if (!result) return;
-      await TrackPlayer.add(result.tracks);
+      const row = getRow(episodeId);
+      if (row) await addToUpNext(row);
     },
-    [getTrackForEpisode],
+    [episodes, podcast],
   );
 
   const onShareEpisode = useCallback((episodeId: number) => {

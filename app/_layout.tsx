@@ -17,12 +17,13 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { db, expoDb } from "@/db/db";
 import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
 import { ActionSheetProvider } from "@/context/ActionSheetContext";
-import { requestNotificationPermission } from "@/services/notifications/episodeNotifications";
+import { sweepDownloads } from "@/services/downloads/downloads";
+import { refreshIfStale } from "@/hooks/useRefresh";
 import { useNowPlayingWidget } from "@/services/audio/useNowPlayingWidget";
 
 import "react-native-reanimated";
 import "../global.css";
-import { LogBox } from "react-native";
+import { AppState, LogBox, Text, View } from "react-native";
 
 LogBox.ignoreLogs([
   // react-native SafeAreaView is deprecated in favour of react-native-safe-area-context;
@@ -66,11 +67,33 @@ export default function RootLayout() {
   const [loaded] = useFonts({});
 
   useEffect(() => {
-    if (loaded && success && initializedTrackPlayer) {
-      SplashScreen.hideAsync();
-      requestNotificationPermission();
-    }
-  }, [loaded, success, initializedTrackPlayer]);
+    if (error || (loaded && success && initializedTrackPlayer)) SplashScreen.hideAsync();
+  }, [error, loaded, success, initializedTrackPlayer]);
+
+  useEffect(() => {
+    if (!success) return;
+    sweepDownloads();
+    refreshIfStale();
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") refreshIfStale();
+    });
+    return () => sub.remove();
+  }, [success]);
+
+  if (error) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 32, gap: 12, backgroundColor: "#020617" }}>
+        <Text style={{ color: "#fff", fontSize: 20, fontWeight: "600" }}>
+          Your library couldn't be opened
+        </Text>
+        <Text style={{ color: "#cbd5e1", fontSize: 16 }}>
+          Your podcasts are still on this device. Close Pod Haven and open it again. Don't delete
+          the app, because that would remove them.
+        </Text>
+        <Text selectable style={{ color: "#94a3b8", fontSize: 13 }}>{error.message}</Text>
+      </View>
+    );
+  }
 
   if (!loaded || !success || !initializedTrackPlayer) {
     return null;
@@ -88,7 +111,7 @@ export default function RootLayout() {
               name="podcast/[id]/index"
               options={{
                 title: "",
-
+                headerBackButtonDisplayMode: "minimal",
                 headerTintColor: "#fff",
               }}
             />

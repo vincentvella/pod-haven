@@ -15,26 +15,27 @@ import { Image } from "@/components/Image";
 
 export type UpNextSheetRef = { open: () => void; close: () => void };
 
-function useQueue(): Track[] {
+function useQueue() {
   const [queue, setQueue] = useState<Track[]>([]);
-  useEffect(() => {
+  const reload = useCallback(() => {
     TrackPlayer.getQueue().then(setQueue).catch(() => {});
   }, []);
+  useEffect(reload, [reload]);
   useTrackPlayerEvents(
     [Event.PlaybackActiveTrackChanged, Event.PlaybackQueueEnded],
-    () => { TrackPlayer.getQueue().then(setQueue).catch(() => {}); },
+    reload,
   );
-  return queue;
+  return { queue, reload };
 }
 
 const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
   const sheetRef = useRef<BottomSheetModal>(null);
   const { bottom } = useSafeAreaInsets();
   const currentTrack = useActiveTrack();
-  const queue = useQueue();
+  const { queue, reload } = useQueue();
 
   useImperativeHandle(ref, () => ({
-    open: () => { requestAnimationFrame(() => sheetRef.current?.present()); },
+    open: () => { reload(); requestAnimationFrame(() => sheetRef.current?.present()); },
     close: () => sheetRef.current?.dismiss(),
   }));
 
@@ -52,16 +53,19 @@ const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
   const removeTrack = async (track: Track) => {
     const idx = queue.findIndex((t) => t.id === track.id);
     if (idx !== -1) await TrackPlayer.remove(idx);
+    reload();
   };
 
   const moveUp = async (track: Track) => {
     const idx = queue.findIndex((t) => t.id === track.id);
     if (idx > activeIndex + 1) await TrackPlayer.move(idx, idx - 1);
+    reload();
   };
 
   const moveDown = async (track: Track) => {
     const idx = queue.findIndex((t) => t.id === track.id);
     if (idx !== -1 && idx < queue.length - 1) await TrackPlayer.move(idx, idx + 1);
+    reload();
   };
 
   return (
@@ -90,7 +94,8 @@ const UpNextSheet = forwardRef<UpNextSheetRef>((_, ref) => {
         renderItem={({ item, index }) => (
           <View className="flex-row items-center bg-slate-800 rounded-2xl px-3 py-3 gap-3">
             <Image
-              source={item.artwork ?? ""}
+              source={item.artwork || null}
+              recyclingKey={item.id}
               className="w-12 h-12 rounded-xl"
               contentFit="cover"
             />

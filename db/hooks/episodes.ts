@@ -11,6 +11,7 @@ type QueueRow = {
     episodeId: string | null;
     title: string | null;
     description: string | null;
+    link: string | null;
     created: number | null;
     progress: number | null;
     itunes_duration: string | null;
@@ -32,6 +33,7 @@ const queueQuery = (limit: number, order: "newest" | "oldest" = "newest") =>
         episodeId: episodes.episodeId,
         title: episodes.title,
         description: episodes.description,
+        link: episodes.link,
         created: episodes.created,
         progress: episodes.progress,
         itunes_duration: episodes.itunes_duration,
