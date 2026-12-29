@@ -55,7 +55,7 @@ function NowPlayingWidget(props: NowPlayingProps, env: WidgetEnvironment) {
         {props.title ?? "Nothing playing"}
       </Text>
       <Text modifiers={[font({ size: 12 }), foregroundColor(faint), lineLimit(1)]}>
-        {props.podcast ?? "Pod Haven"}
+        {props.podcast ?? "Podpocket"}
       </Text>
     </VStack>
   );

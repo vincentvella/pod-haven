@@ -29,7 +29,7 @@ export function buildOpml(entries: { collectionName: string | null; feedUrl: str
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="2.0">
-  <head><title>Pod Haven Subscriptions</title></head>
+  <head><title>Podpocket Subscriptions</title></head>
   <body>
     <outline text="Subscriptions" title="Subscriptions">
 ${outlines}
@@ -63,7 +63,7 @@ export async function exportOpml(): Promise<void> {
   }).from(podcasts);
 
   const xml = buildOpml(saved);
-  const path = FileSystem.cacheDirectory + "pod-haven-subscriptions.opml";
+  const path = FileSystem.cacheDirectory + "podpocket-subscriptions.opml";
   await FileSystem.writeAsStringAsync(path, xml);
 
   const canShare = await Sharing.isAvailableAsync();

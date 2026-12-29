@@ -1,15 +1,16 @@
 const getVariantInfo = () => {
   if (process.env.APP_VARIANT === "production") {
-    return ["Pod Haven", "com.vellapps.podhaven"];
+    return ["Podpocket", "com.vellapps.podhaven"];
   }
 
   if (process.env.APP_VARIANT === "preview") {
-    return ["Pod Haven (Preview)", "com.vellapps.podhaven.preview"];
+    return ["Podpocket (Preview)", "com.vellapps.podhaven.preview"];
   }
 
-  return ["Pod Haven (Development)", "com.vellapps.podhaven.dev"];
+  return ["Podpocket (Development)", "com.vellapps.podhaven.dev"];
 };
 
+// The ids, slug and scheme keep the old name so existing installs upgrade in place.
 const [appName, bundleId] = getVariantInfo();
 
 export default {

@@ -157,7 +157,7 @@ export default function SettingsScreen() {
       </Section>
 
       <Text type="subtitle" className="mt-8 text-center">
-        Pod Haven {Constants.expoConfig?.version}
+        Podpocket {Constants.expoConfig?.version}
       </Text>
     </ScrollView>
     </View>

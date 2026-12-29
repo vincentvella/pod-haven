@@ -92,7 +92,7 @@ export default function RootLayout() {
           Your library couldn't be opened
         </Text>
         <Text style={{ color: colors.soft, fontSize: 16 }}>
-          Your podcasts are still on this device. Close Pod Haven and open it again. Don't delete
+          Your podcasts are still on this device. Close Podpocket and open it again. Don't delete
           the app, because that would remove them.
         </Text>
         <Text selectable style={{ color: colors.faint, fontSize: 13 }}>{error.message}</Text>

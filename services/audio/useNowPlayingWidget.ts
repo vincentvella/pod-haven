@@ -34,7 +34,7 @@ export function useNowPlayingWidget() {
     const push = (artworkPath: string | null) => {
       widgetRef.current?.updateSnapshot({
         title: track?.title ?? "Nothing playing",
-        podcast: track?.artist ?? "Pod Haven",
+        podcast: track?.artist ?? "Podpocket",
         isPlaying: !!playing,
         artworkPath: artworkPath ?? undefined,
       });
