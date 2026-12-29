@@ -1,6 +1,6 @@
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import TrackPlayer, { Event, Track } from "react-native-track-player";
-import { getResumePosition, markEpisodeAsListened, saveEpisodeProgress } from "./progressHandlers";
+import { getResumePosition, markEpisodeAsListened, saveEpisodeProgress, sharePosition } from "./progressHandlers";
 import { sleepsAtEnd } from "./sleepTimer";
 import { isFinished } from "./isFinished";
 import { removeDownload } from "@/services/downloads/downloads";
@@ -13,6 +13,15 @@ let active: Track | undefined;
 let duration: number | undefined;
 let resuming = false;
 let finishedId: string | undefined;
+let sharedAt = 0;
+
+const SHARE_EVERY_MS = 5 * 60 * 1000;
+
+function share() {
+  if (!active || finishedId === active.id) return;
+  sharedAt = Date.now();
+  sharePosition(Number(active.id));
+}
 
 async function finish(track: Track) {
   if (finishedId === track.id) return;
@@ -56,6 +65,15 @@ module.exports = async function () {
 
   if (Platform.OS === "ios") handleInterruptions();
 
+  // Other devices hear about a place when listening stops here, and now and then in between
+  TrackPlayer.addEventListener(Event.PlaybackPlayWhenReadyChanged, ({ playWhenReady }) => {
+    if (playWhenReady) sharedAt = Date.now();
+    else share();
+  });
+  AppState.addEventListener("change", (state) => {
+    if (state === "background") share();
+  });
+
   TrackPlayer.addEventListener(
     Event.PlaybackActiveTrackChanged,
     async ({ track, lastTrack, lastPosition }) => {
@@ -74,6 +92,7 @@ module.exports = async function () {
             await finish(lastTrack);
           } else if (lastPosition > 0) {
             await saveEpisodeProgress(Number(lastTrack.id), lastPosition);
+            sharePosition(Number(lastTrack.id));
           }
         }
         if (!track) return;
@@ -99,5 +118,6 @@ module.exports = async function () {
     if (e.duration > 0) duration = e.duration;
     if (!active?.id || resuming || finishedId === active.id || e.position < 1) return;
     await saveEpisodeProgress(Number(active.id), e.position);
+    if (Date.now() - sharedAt > SHARE_EVERY_MS) share();
   });
 };

@@ -2,11 +2,15 @@ import { convertItunesDuraitonToSeconds } from "@/services/audio/convertEpisodes
 
 const handlers: Record<string, (e: any) => any> = {};
 const mockPlayer = {
-  addEventListener: (name: string, fn: any) => { handlers[name] = fn; },
+  addEventListener: (name: string, fn: any) => {
+    const before = handlers[name];
+    handlers[name] = before ? async (e) => { await before(e); await fn(e); } : fn;
+  },
   play: jest.fn(async () => {}), pause: jest.fn(async () => {}),
   seekTo: jest.fn(async () => {}), setRate: jest.fn(async () => {}),
 };
 const mockSettings = { playbackSpeed: 1, autoAdvance: true };
+const mockShared: number[] = [];
 const mockSaved: Record<number, { progress: number; listened?: boolean }> = {};
 
 jest.mock("react-native-track-player", () => ({
@@ -20,6 +24,7 @@ jest.mock("@/hooks/usePodcastSpeeds", () => ({ getPodcastSpeed: async (_: string
 jest.mock("@/services/audio/progressHandlers", () => ({
   getResumePosition: (id: number) => (mockSaved[id]?.listened ? 0 : mockSaved[id]?.progress ?? 0),
   markEpisodeAsListened: async (id: number) => { mockSaved[id] = { ...mockSaved[id], listened: true }; },
+  sharePosition: (id: number) => { mockShared.push(mockSaved[id]?.progress ?? 0); },
   saveEpisodeProgress: async (id: number, progress: number) => { mockSaved[id] = { ...mockSaved[id], progress }; },
 }));
 
@@ -33,6 +38,8 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockSettings.autoAdvance = true;
   for (const k of Object.keys(mockSaved)) delete mockSaved[+k];
+  for (const k of Object.keys(handlers)) delete handlers[k];
+  mockShared.length = 0;
   await require("@/services/audio/PlaybackService")();
 });
 
@@ -53,6 +60,21 @@ test("leaving an episode early saves the place, even when the feed gives no leng
   await tick(4);
   await handlers.PlaybackActiveTrackChanged({ track: two, lastTrack: one, lastPosition: 4.6 });
   expect(mockSaved[1]).toEqual({ progress: 4.6 });
+});
+
+test("other devices hear about a place on pausing, on moving on and every five minutes", async () => {
+  await start(two);
+  handlers.PlaybackPlayWhenReadyChanged({ playWhenReady: true });
+  await tick(10);
+  expect(mockShared).toEqual([]);
+  const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 5.5 * 60_000);
+  await tick(340);
+  await tick(341);
+  expect(mockShared).toEqual([340]);
+  await handlers.PlaybackPlayWhenReadyChanged({ playWhenReady: false });
+  await handlers.PlaybackActiveTrackChanged({ track: one, lastTrack: two, lastPosition: 350 });
+  expect(mockShared).toEqual([340, 341, 350]);
+  now.mockRestore();
 });
 
 test("the last episode in the queue counts as listened", async () => {

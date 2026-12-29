@@ -18,7 +18,7 @@ import { Text } from "@/components/Text";
 import { useSettings } from "@/hooks/useSettings";
 import { useColors } from "@/services/theme/useColors";
 import { formatTime } from "@/utils/time";
-import { saveEpisodeProgress } from "@/services/audio/progressHandlers";
+import { saveEpisodeProgress, sharePosition } from "@/services/audio/progressHandlers";
 import { usePlayer, useSpeed } from "@/services/audio/usePlayer";
 import BookmarksSheet, { BookmarksSheetRef } from "@/services/audio/BookmarksSheet";
 import ChaptersSheet, { ChaptersSheetRef } from "@/services/audio/ChaptersSheet";
@@ -32,6 +32,7 @@ function Seeker({ episodeId, step }: { episodeId: number; step: number }) {
   const seek = async (seconds: number) => {
     await TrackPlayer.seekTo(seconds);
     await saveEpisodeProgress(episodeId, seconds);
+    sharePosition(episodeId);
   };
   return (
     <View>

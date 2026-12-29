@@ -43,7 +43,9 @@ export const bookmarks = sqliteTable("bookmarks", {
   position: integer("position").notNull(),
   label: text("label"),
   createdAt: integer("createdAt").notNull(),
-});
+  /** The same on every device. */
+  syncId: text("syncId"),
+}, (t) => [uniqueIndex("uq_bookmarks_syncId").on(t.syncId)]);
 
 export const episodes = sqliteTable("episodes", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -70,6 +72,10 @@ export const episodes = sqliteTable("episodes", {
   listened: integer("listened", { mode: "boolean" }).default(false),
   dismissed: integer("dismissed", { mode: "boolean" }).default(false),
   progress: integer("progress").default(0),
+  /** When `progress` last moved, on whichever device that was. */
+  progressAt: integer("progressAt"),
+  /** The newest place saved by another device that has been taken into account here. */
+  progressSeen: integer("progressSeen"),
   listenedAt: integer("listenedAt"),
   chaptersUrl: text("chaptersUrl"),
   transcriptUrl: text("transcriptUrl"),

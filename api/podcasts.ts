@@ -4,7 +4,7 @@ import {
   podcasts as podcastsTable,
   episodes as episodesTable,
 } from "@/db/schema";
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import {
   fetchFeed,
   parseChannel,
@@ -15,6 +15,8 @@ import {
 } from "@/services/rss/parseRss";
 import { notifyNewEpisodes } from "@/services/notifications/episodeNotifications";
 import { sweepDownloads } from "@/services/downloads/downloads";
+import { opened, record, stateItems, syncedShow } from "@/sync/account";
+import { feedKey, isNew } from "@/sync/rules";
 
 export type Podcast = typeof podcastsTable.$inferSelect;
 type NewEpisode = typeof episodesTable.$inferInsert;
@@ -45,10 +47,15 @@ function toEpisodeRow(item: RssItem, podcastId: number, dismissed: boolean): New
   };
 }
 
+/** Called whenever a feed brought in episodes. */
+export const episodesAdded = new Set<() => void>();
+
 /** Fetches one feed and saves what changed. Returns how many episodes are new to the listener. */
 export async function refreshPodcast(podcast: Podcast): Promise<number> {
   if (!podcast.feedUrl) return 0;
   const xml = await fetchFeed(podcast.feedUrl);
+  await opened;
+  const synced = syncedShow(podcast.feedUrl);
 
   const saved = db
     .select({
@@ -96,6 +103,25 @@ export async function refreshPodcast(podcast: Podcast): Promise<number> {
   if (saved.length === 0 && added.length > 0) {
     const first = added.reduce((a, b) => ((b.created ?? 0) > (a.created ?? 0) ? b : a));
     for (const episode of added) episode.dismissed = episode !== first;
+    if (synced?.from != null) {
+      // Another device subscribed first, and knows what was new then
+      for (const episode of added) episode.dismissed = !isNew(episode.created ?? null, synced.from);
+    } else if (synced) {
+      synced.from = Math.min(first.created ?? now, now);
+      record({ type: "start", feed: synced.feed, from: synced.from });
+    }
+  }
+
+  if (synced) {
+    const { feed, from, states } = synced;
+    const unexpected = added.filter((e) => !states.has(e.episodeId!) && e.dismissed === isNew(e.created ?? null, from));
+    record(
+      ...stateItems("assume", feed, unexpected.map((e) => ({ episode: e.episodeId!, state: e.dismissed ? "dismissed" : "queued", at: now }))),
+    );
+    for (const episode of added) {
+      const state = states.get(episode.episodeId!);
+      if (state) episode.dismissed = state !== "queued";
+    }
   }
 
   const channel = podcast.artworkUrl600 ? null : parseChannel(xml);
@@ -137,6 +163,8 @@ export async function refreshPodcast(podcast: Podcast): Promise<number> {
     return true;
   });
   if (!inserted) return 0;
+  // Places and bookmarks from other devices may have been waiting for these
+  if (added.length) episodesAdded.forEach((fn) => fn());
 
   const fresh = added.filter((e) => !e.dismissed).length;
   // Nobody needs telling about the back catalogue of a show they just subscribed to
@@ -168,10 +196,31 @@ export async function refreshPodcasts(podcasts: Podcast[]): Promise<Podcast[]> {
 /** Subscribes to a podcast, or returns null when it is already in the library. */
 export function addPodcast(podcast: typeof podcastsTable.$inferInsert): Podcast | null {
   const { id: _, ...values } = podcast;
-  return db.insert(podcastsTable).values(values).onConflictDoNothing().returning().all()[0] ?? null;
+  const added = db.insert(podcastsTable).values(values).onConflictDoNothing().returning().all()[0] ?? null;
+  if (added?.feedUrl) record(follow(added));
+  return added;
 }
 
+export const follow = (podcast: Podcast) => ({
+  type: "follow" as const,
+  feed: feedKey(podcast.feedUrl!),
+  url: podcast.feedUrl!,
+  title: podcast.collectionName,
+  artist: podcast.artistName,
+  artwork: podcast.artworkUrl600,
+  folder: podcast.folder,
+  speed: null as number | null,
+  from: null as number | null,
+});
+
 export function removePodcast(podcastId: number) {
+  const podcast = db.select().from(podcastsTable).where(eq(podcastsTable.id, podcastId)).get();
+  if (podcast?.feedUrl) record({ type: "unfollow", feed: feedKey(podcast.feedUrl) });
+  forgetPodcast(podcastId);
+}
+
+/** Removes it from this device only. */
+export function forgetPodcast(podcastId: number) {
   db.transaction((tx) => {
     const ids = tx
       .select({ id: episodesTable.id })
@@ -184,6 +233,7 @@ export function removePodcast(podcastId: number) {
   sweepDownloads();
 }
 
+/** From this device only. Sign out first, or the account puts it all back. */
 export function removeEverything() {
   db.transaction((tx) => {
     tx.delete(bookmarks).run();
@@ -197,8 +247,16 @@ export async function dismissEpisodesOlderThan(
   podcastId: number,
   olderThan: number,
 ): Promise<void> {
-  await db
-    .update(episodesTable)
-    .set({ dismissed: true })
-    .where(and(lt(episodesTable.created, olderThan), eq(episodesTable.podcastId, podcastId)));
+  const older = and(
+    lt(episodesTable.created, olderThan),
+    eq(episodesTable.podcastId, podcastId),
+    eq(episodesTable.dismissed, false),
+  );
+  const podcast = db.select().from(podcastsTable).where(eq(podcastsTable.id, podcastId)).get();
+  const queued = db.select().from(episodesTable).where(and(older, eq(episodesTable.listened, false), isNotNull(episodesTable.episodeId))).all();
+  if (podcast?.feedUrl) {
+    const at = Date.now();
+    record(...stateItems("state", feedKey(podcast.feedUrl), queued.map((e) => ({ episode: e.episodeId!, state: "dismissed", at }))));
+  }
+  await db.update(episodesTable).set({ dismissed: true }).where(older);
 }

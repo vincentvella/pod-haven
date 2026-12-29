@@ -1,5 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { record } from "@/sync/account";
+import { feedKey } from "@/sync/rules";
 
 const PATH = FileSystem.documentDirectory + "podcast-speeds.json";
 
@@ -8,7 +10,7 @@ type SpeedMap = Record<string, number>; // feedUrl → speed
 let cache: SpeedMap | null = null;
 const listeners = new Set<(m: SpeedMap) => void>();
 
-async function load(): Promise<SpeedMap> {
+export async function getPodcastSpeeds(): Promise<SpeedMap> {
   if (cache) return cache;
   try {
     const info = await FileSystem.getInfoAsync(PATH);
@@ -21,14 +23,15 @@ async function load(): Promise<SpeedMap> {
   return cache;
 }
 
-async function persist(map: SpeedMap) {
+/** Saves without telling the other devices. */
+export async function savePodcastSpeeds(map: SpeedMap) {
   cache = map;
   listeners.forEach((fn) => fn(map));
   await FileSystem.writeAsStringAsync(PATH, JSON.stringify(map)).catch(() => {});
 }
 
 export async function getPodcastSpeed(feedUrl: string, defaultSpeed: number): Promise<number> {
-  const map = await load();
+  const map = await getPodcastSpeeds();
   return map[feedUrl] ?? defaultSpeed;
 }
 
@@ -36,7 +39,7 @@ export function usePodcastSpeeds() {
   const [speeds, setSpeeds] = useState<SpeedMap>(cache ?? {});
 
   useEffect(() => {
-    load().then(setSpeeds);
+    getPodcastSpeeds().then(setSpeeds);
     listeners.add(setSpeeds);
     return () => { listeners.delete(setSpeeds); };
   }, []);
@@ -49,7 +52,8 @@ export function usePodcastSpeeds() {
       map[feedUrl] = speed;
     }
     setSpeeds(map);
-    await persist(map);
+    record({ type: "speed", feed: feedKey(feedUrl), speed });
+    await savePodcastSpeeds(map);
   }, []);
 
   return { speeds, setSpeed };

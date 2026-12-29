@@ -2,6 +2,9 @@ import { db } from "../db";
 import { bookmarks, episodes, podcasts } from "../schema";
 import { eq, desc } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { randomUUID } from "expo-crypto";
+import { record } from "@/sync/account";
+import { feedKey } from "@/sync/rules";
 
 export function useBookmarks(episodeDbId: number) {
   return useLiveQuery(
@@ -49,19 +52,21 @@ export function useAllBookmarks(limit = 100) {
 }
 
 export async function addBookmark(episodeDbId: number, position: number, label?: string) {
-  const [episode] = await db
-    .select({ episodeId: episodes.episodeId })
+  const episode = db
+    .select({ episodeId: episodes.episodeId, feedUrl: podcasts.feedUrl })
     .from(episodes)
-    .where(eq(episodes.id, episodeDbId));
-  await db.insert(bookmarks).values({
-    episodeId: episode?.episodeId ?? "",
-    episodeDbId,
-    position,
-    label: label ?? null,
-    createdAt: Date.now(),
-  });
+    .innerJoin(podcasts, eq(episodes.podcastId, podcasts.id))
+    .where(eq(episodes.id, episodeDbId))
+    .get();
+  const saved = { position, label: label ?? null, createdAt: Date.now() };
+  const syncId = randomUUID();
+  if (episode?.feedUrl && episode.episodeId) {
+    record({ type: "bookmark", bookmark: syncId, feed: feedKey(episode.feedUrl), episode: episode.episodeId, ...saved });
+  }
+  db.insert(bookmarks).values({ episodeId: episode?.episodeId ?? "", episodeDbId, syncId, ...saved }).run();
 }
 
 export async function deleteBookmark(id: number) {
-  await db.delete(bookmarks).where(eq(bookmarks.id, id));
+  const [deleted] = db.delete(bookmarks).where(eq(bookmarks.id, id)).returning().all();
+  if (deleted?.syncId) record({ type: "unbookmark", bookmark: deleted.syncId });
 }

@@ -19,6 +19,7 @@ import useSetupTrackPlayer from "@/services/audio/useSetupTrackPlayer";
 import { ActionSheetProvider } from "@/context/ActionSheetContext";
 import { sweepDownloads } from "@/services/downloads/downloads";
 import { refreshIfStale } from "@/hooks/useRefresh";
+import { startSync } from "@/sync/library";
 import { useNowPlayingWidget } from "@/services/audio/useNowPlayingWidget";
 
 import "react-native-reanimated";
@@ -79,6 +80,7 @@ export default function RootLayout() {
     if (!success) return;
     sweepDownloads();
     refreshIfStale();
+    startSync();
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "active") refreshIfStale();
     });
@@ -111,7 +113,7 @@ export default function RootLayout() {
         {__DEV__ && <DrizzleStudio />}
         <ThemeProvider value={theme}>
           <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ title: "Podpocket", headerShown: false }} />
             <Stack.Screen
               name="podcast/[id]/index"
               options={{

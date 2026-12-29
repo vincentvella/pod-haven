@@ -14,6 +14,8 @@ import { useRefresh } from "@/hooks/useRefresh";
 import { SKIP_INTERVAL_STEPS, SPEED_STEPS, useSettings } from "@/hooks/useSettings";
 import { exportOpml, importOpml } from "@/services/opml/opml";
 import { useColors } from "@/services/theme/useColors";
+import { signOut, useAccount } from "@/sync/account";
+import { SyncSettings } from "@/components/SyncSettings";
 import { formatLength } from "@/utils/time";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -46,6 +48,7 @@ export default function SettingsScreen() {
   const stats = useListeningStats();
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const account = useAccount();
 
   const onImport = async () => {
     setImporting(true);
@@ -88,7 +91,11 @@ export default function SettingsScreen() {
   const deleteEverything = () => {
     Alert.alert(
       "Delete everything?",
-      "This deletes your podcasts, bookmarks, listening history and downloads from this device. It cannot be undone.",
+      [
+        "This deletes your podcasts, bookmarks, listening history and downloads from this device. It cannot be undone.",
+        account?.signedIn && "It also signs you out. Your account and other devices keep their copy.",
+        !!account?.waiting && "Some changes haven't synced yet and will be lost.",
+      ].filter(Boolean).join(" "),
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -96,6 +103,7 @@ export default function SettingsScreen() {
           style: "destructive",
           onPress: async () => {
             await TrackPlayer.reset();
+            await signOut();
             removeEverything();
             reloadAsync().catch(() => {});
           },
@@ -151,6 +159,12 @@ export default function SettingsScreen() {
         <Button label="Import subscriptions" busy={importing} onPress={onImport} />
         <Button label="Export subscriptions" busy={exporting} onPress={onExport} />
       </Section>
+
+      {account && (
+        <Section title="Sync">
+          <SyncSettings account={account} />
+        </Section>
+      )}
 
       <Section title="This device">
         <Button label="Delete everything" kind="danger" onPress={deleteEverything} />

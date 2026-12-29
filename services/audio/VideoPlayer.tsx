@@ -4,8 +4,7 @@ import { View, useWindowDimensions } from "react-native";
 import { Text } from "@/components/Text";
 import { IconButton } from "@/components/IconButton";
 import TrackPlayer from "react-native-track-player";
-import { saveEpisodeProgress } from "./progressHandlers";
-import { markEpisodeAsListened } from "./progressHandlers";
+import { markEpisodeAsListened, saveEpisodeProgress, sharePosition } from "./progressHandlers";
 
 type Props = {
   uri: string;
@@ -32,6 +31,7 @@ export function VideoPlayer({ uri, episodeId, title, artist, savedProgress, onCl
         if (pos > 0 && pos !== lastSavedRef.current) {
           lastSavedRef.current = pos;
           await saveEpisodeProgress(episodeId, pos);
+          sharePosition(episodeId);
         }
       }
     });

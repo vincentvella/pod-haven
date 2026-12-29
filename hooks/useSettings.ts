@@ -1,5 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { useState, useEffect, useCallback } from "react";
+import { record } from "@/sync/account";
 
 const PATH = FileSystem.documentDirectory + "settings.json";
 
@@ -10,7 +11,7 @@ export type AppSettings = {
   queueOrder: "newest" | "oldest";
 };
 
-const DEFAULTS: AppSettings = {
+export const DEFAULTS: AppSettings = {
   playbackSpeed: 1,
   skipInterval: 15,
   autoAdvance: true,
@@ -37,7 +38,8 @@ export async function getSettings(): Promise<AppSettings> {
   return cache;
 }
 
-async function save(settings: AppSettings) {
+/** Saves without telling the other devices. */
+export async function saveSettings(settings: AppSettings) {
   cache = settings;
   listeners.forEach((fn) => fn(settings));
   await FileSystem.writeAsStringAsync(PATH, JSON.stringify(settings)).catch(() => {});
@@ -55,7 +57,8 @@ export function useSettings() {
   const update = useCallback(async (patch: Partial<AppSettings>) => {
     const next = { ...(cache ?? DEFAULTS), ...patch };
     setSettings(next);
-    await save(next);
+    record(...Object.entries(patch).map(([name, value]) => ({ type: "setting" as const, name, value })));
+    await saveSettings(next);
   }, []);
 
   return { settings, update };

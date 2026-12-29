@@ -2,6 +2,9 @@ node_modules/
 .expo/
 dist/
 npm-debug.*
+.env*.local
+.wrangler/
+.dev.vars*
 *.jks
 *.p8
 *.p12

@@ -52,5 +52,5 @@ test("the April version's library survives the upgrade", async () => {
 
 test("a new install gets the same tables", async () => {
   const q = await upgrade("");
-  expect(q("select name from sqlite_master where name like 'uq_%' order by name")).toHaveLength(2);
+  expect(q("select name from sqlite_master where name like 'uq_%' order by name")).toHaveLength(3);
 });
