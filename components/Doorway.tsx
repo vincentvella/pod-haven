@@ -10,7 +10,7 @@ type Props = {
   icon?: "play" | "pause";
 };
 
-/** The birdhouse's round entrance, lit yellow while something plays. */
+/** The round play button, lit yellow while something plays. */
 export function Doorway({ size, lit = false, icon }: Props) {
   const colors = useColors();
   return (

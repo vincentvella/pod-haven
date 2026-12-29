@@ -38,7 +38,7 @@ export default {
     android: {
       adaptiveIcon: {
         foregroundImage: "./assets/images/adaptive-icon.png",
-        backgroundColor: "#dfe8d6",
+        backgroundColor: "#1f4230",
       },
       package: bundleId,
     },
