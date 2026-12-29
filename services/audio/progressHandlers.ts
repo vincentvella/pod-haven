@@ -19,6 +19,11 @@ export async function dismissEpisode(id: number) {
   await db.update(episodes).set({ dismissed: true }).where(eq(episodes.id, id));
 }
 
+/** Puts an episode back in Your Queue, whether it was dismissed, finished or never there. */
+export async function addToQueue(id: number) {
+  await db.update(episodes).set({ dismissed: false, listened: false }).where(eq(episodes.id, id));
+}
+
 /** Where to pick an episode up again. One that was finished starts over. */
 export function getResumePosition(id: number): number {
   const row = db

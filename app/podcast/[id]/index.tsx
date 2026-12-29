@@ -171,7 +171,7 @@ export default function Podcast() {
   const { data: allEpisodes, updatedAt } = useEpisodes(getId(id), episodeLimit);
   const filteredEpisodes = showAll
     ? allEpisodes
-    : allEpisodes.filter((e) => !e.listened && !e.dismissed);
+    : allEpisodes.filter((e) => !e.listened);
   const episodes = search.trim()
     ? filteredEpisodes.filter((e) =>
         e.title?.toLowerCase().includes(search.toLowerCase()),

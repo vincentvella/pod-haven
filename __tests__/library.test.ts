@@ -44,13 +44,14 @@ const subscribe = (feedUrl: string) => addPodcast({ feedUrl, collectionName: fee
 test("finds new episodes whatever order the feed is in", async () => {
   feeds.a = feed(ep("1", 3), ep("2", 2));
   const show = subscribe("a");
-  expect(await refreshPodcast(show)).toBe(2);
+  expect(await refreshPodcast(show)).toBe(1);
+  expect(queue()).toEqual(["2"]);
   expect(notifyNewEpisodes).not.toHaveBeenCalled();
 
   feeds.a = feed(ep("1", 3), ep("2", 2), ep("3", 1));
   expect(await refreshPodcast(show)).toBe(1);
   expect(await refreshPodcast(show)).toBe(0);
-  expect(queue()).toEqual(["1", "2", "3"]);
+  expect(queue()).toEqual(["2", "3"]);
   expect(notifyNewEpisodes).toHaveBeenCalledTimes(1);
 });
 
@@ -122,7 +123,9 @@ test("a feed that finishes loading after unsubscribing leaves nothing behind", a
 
 test("a feed with thousands of episodes is saved whole", async () => {
   feeds.a = feed(...Array.from({ length: 3000 }, (_, i) => ep(`e${i}`, i)));
-  expect(await refreshPodcast(subscribe("a"))).toBe(3000);
+  expect(await refreshPodcast(subscribe("a"))).toBe(1);
+  expect(queue()).toEqual(["e0"]);
+  expect(raw.prepare("select count(*) n from episodes").get().n).toBe(3000);
 });
 
 test("a show without artwork still has a name in the queue", async () => {

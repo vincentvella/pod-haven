@@ -92,6 +92,12 @@ export async function refreshPodcast(podcast: Podcast): Promise<number> {
     }
   }
 
+  // A new subscription puts only its newest episode in the queue; the rest wait on its page
+  if (saved.length === 0 && added.length > 0) {
+    const first = added.reduce((a, b) => ((b.created ?? 0) > (a.created ?? 0) ? b : a));
+    for (const episode of added) episode.dismissed = episode !== first;
+  }
+
   const channel = podcast.artworkUrl600 ? null : parseChannel(xml);
 
   // The driver is synchronous: an async callback here would commit before it did any work
