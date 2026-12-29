@@ -8,7 +8,6 @@ export default function TabLayout() {
 
   return (
     <Tabs
-      initialRouteName="your-queue"
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme === "dark" ? "dark" : "light"].tint,
         headerShown: false,

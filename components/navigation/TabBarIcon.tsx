@@ -1,9 +1,11 @@
-// You can explore the built-in icon families and icons on the web at https://icons.expo.fyi/
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { type ComponentProps } from "react";
+import { type ColorValue } from "react-native";
 
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { type IconProps } from '@expo/vector-icons/build/createIconSet';
-import { type ComponentProps } from 'react';
+type Props = Omit<ComponentProps<typeof Ionicons>, "color"> & {
+  color?: ColorValue | null;
+};
 
-export function TabBarIcon({ style, ...rest }: IconProps<ComponentProps<typeof Ionicons>['name']>) {
-  return <Ionicons size={28} style={style} {...rest} />;
+export function TabBarIcon({ color, ...rest }: Props) {
+  return <Ionicons size={28} color={color as string | undefined} {...rest} />;
 }

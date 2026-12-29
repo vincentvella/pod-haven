@@ -3,9 +3,9 @@ import {
   DarkTheme,
   DefaultTheme,
   ThemeProvider,
-} from "@react-navigation/native";
+  Stack,
+} from "expo-router";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import migrations from "../drizzle/migrations";
@@ -46,7 +46,7 @@ function DrizzleStudio() {
 }
 
 export const unstable_settings = {
-  initialRouteName: "(tabs)",
+  anchor: "(tabs)",
 };
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -82,7 +82,7 @@ export default function RootLayout() {
       <ActionSheetProvider>
         {__DEV__ && <DrizzleStudio />}
         <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-          <Stack initialRouteName="(tabs)">
+          <Stack>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen
               name="podcast/[id]/index"

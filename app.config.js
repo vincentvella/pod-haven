@@ -21,11 +21,6 @@ export default {
     icon: "./assets/images/icon.png",
     scheme: "pod-haven",
     userInterfaceStyle: "automatic",
-    splash: {
-      image: "./assets/images/splash.png",
-      resizeMode: "contain",
-      backgroundColor: "#020617",
-    },
     ios: {
       supportsTablet: true,
       bundleIdentifier: bundleId,
@@ -49,10 +44,11 @@ export default {
     plugins: [
       "expo-router",
       [
-        "expo-build-properties",
+        "expo-splash-screen",
         {
-          ios: { newArchEnabled: true },
-          android: { newArchEnabled: true },
+          image: "./assets/images/splash.png",
+          resizeMode: "contain",
+          backgroundColor: "#020617",
         },
       ],
       "expo-font",
