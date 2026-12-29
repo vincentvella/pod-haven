@@ -96,13 +96,17 @@ export function removeDownload(id: number, url: string) {
   setState(id, NONE);
 }
 
-/** Deletes downloads whose episode is no longer in the library. */
+// Early versions saved a host's error page as if it were the episode
+const TOO_SMALL_FOR_AUDIO = 10_000;
+
+/** Deletes downloads that aren't audio, or whose episode is no longer in the library. */
 export function sweepDownloads() {
   try {
     const known = new Set(db.select({ id: episodes.id }).from(episodes).all().map((e) => e.id));
     for (const entry of Paths.document.list()) {
       const id = entry.name.match(/^(\d+)\.[a-z0-9]{2,4}$/i)?.[1];
-      if (id && entry instanceof File && !known.has(Number(id))) entry.delete();
+      if (!id || !(entry instanceof File)) continue;
+      if (!known.has(Number(id)) || entry.size < TOO_SMALL_FOR_AUDIO) entry.delete();
     }
   } catch (e) {
     console.warn("[downloads] sweep failed", e);

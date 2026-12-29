@@ -124,3 +124,10 @@ test("a feed with thousands of episodes is saved whole", async () => {
   feeds.a = feed(...Array.from({ length: 3000 }, (_, i) => ep(`e${i}`, i)));
   expect(await refreshPodcast(subscribe("a"))).toBe(3000);
 });
+
+test("a show without artwork still has a name in the queue", async () => {
+  feeds.a = feed(ep("1", 1));
+  await refreshPodcast(subscribe("a"));
+  const { queueQuery } = require("@/db/hooks/episodes");
+  expect((await queueQuery(5))[0].podcasts).toMatchObject({ collectionName: "a", artworkUrl600: null });
+});

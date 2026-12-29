@@ -6,6 +6,8 @@ import TrackPlayer, {
   useActiveTrack,
   useProgress,
   useIsPlaying,
+  usePlaybackState,
+  State,
 } from "react-native-track-player";
 import Scrubber from "@/components/Scrubber";
 import { saveEpisodeProgress } from "./progressHandlers";
@@ -88,6 +90,7 @@ function AudioSeeker() {
 export default function TrackPlayerStatusBar() {
   const { playing: isPlaying } = useIsPlaying();
   const currentTrack = useActiveTrack();
+  const failed = usePlaybackState().state === State.Error;
   const bottomPos = useSharedValue(HIDDEN);
   const tabBarOffset = 8;
   const { settings, update } = useSettings();
@@ -292,7 +295,7 @@ export default function TrackPlayerStatusBar() {
             {currentTrack?.title}
           </Text>
           <Text type="subtitle" className="text-center" numberOfLines={1}>
-            {currentTrack?.artist}
+            {failed ? "Couldn't play this episode. Check your connection and try again." : currentTrack?.artist}
           </Text>
         </View>
 

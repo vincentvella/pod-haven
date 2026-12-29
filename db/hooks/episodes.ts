@@ -18,6 +18,7 @@ type QueueRow = {
     enclosures: { length: string; type: string; url: string }[] | null;
   };
   podcasts: {
+    id: number;
     artworkUrl600: string | null;
     artistName: string | null;
     collectionName: string | null;
@@ -25,7 +26,7 @@ type QueueRow = {
   } | null;
 };
 
-const queueQuery = (limit: number, order: "newest" | "oldest" = "newest") =>
+export const queueQuery = (limit: number, order: "newest" | "oldest" = "newest") =>
   db
     .select({
       episodes: {
@@ -40,6 +41,8 @@ const queueQuery = (limit: number, order: "newest" | "oldest" = "newest") =>
         enclosures: episodes.enclosures,
       },
       podcasts: {
+        // Must come first: Drizzle reads a joined row as missing when its first column is null
+        id: podcasts.id,
         artworkUrl600: podcasts.artworkUrl600,
         artistName: podcasts.artistName,
         collectionName: podcasts.collectionName,
@@ -147,6 +150,7 @@ export function useListenedEpisodes(limit = 50) {
           progress: episodes.progress,
         },
         podcasts: {
+          id: podcasts.id, // first, as above
           collectionName: podcasts.collectionName,
           artworkUrl600: podcasts.artworkUrl600,
           feedUrl: podcasts.feedUrl,

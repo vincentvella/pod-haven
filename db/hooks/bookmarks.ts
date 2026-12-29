@@ -31,6 +31,8 @@ export function useAllBookmarks(limit = 100) {
           episodeId: episodes.episodeId,
         },
         podcast: {
+          // Must come first: Drizzle reads a joined row as missing when its first column is null
+          id: podcasts.id,
           collectionName: podcasts.collectionName,
           artworkUrl600: podcasts.artworkUrl600,
           feedUrl: podcasts.feedUrl,
