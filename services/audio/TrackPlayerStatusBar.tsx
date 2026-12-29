@@ -6,7 +6,8 @@ import TrackPlayer, {
   useActiveTrack,
   useProgress,
   useIsPlaying,
-  usePlaybackState,
+  useTrackPlayerEvents,
+  Event,
   State,
 } from "react-native-track-player";
 import Scrubber from "@/components/Scrubber";
@@ -87,10 +88,23 @@ function AudioSeeker() {
   );
 }
 
+/** The player's own state slips from "error" back to "buffering", so remember the error. */
+function usePlaybackFailed() {
+  const [failed, setFailed] = useState(false);
+  useTrackPlayerEvents(
+    [Event.PlaybackError, Event.PlaybackActiveTrackChanged, Event.PlaybackState],
+    (e) => {
+      if (e.type === Event.PlaybackError) setFailed(true);
+      else if (e.type === Event.PlaybackActiveTrackChanged || e.state === State.Playing) setFailed(false);
+    },
+  );
+  return failed;
+}
+
 export default function TrackPlayerStatusBar() {
   const { playing: isPlaying } = useIsPlaying();
   const currentTrack = useActiveTrack();
-  const failed = usePlaybackState().state === State.Error;
+  const failed = usePlaybackFailed();
   const bottomPos = useSharedValue(HIDDEN);
   const tabBarOffset = 8;
   const { settings, update } = useSettings();
@@ -295,7 +309,7 @@ export default function TrackPlayerStatusBar() {
             {currentTrack?.title}
           </Text>
           <Text type="subtitle" className="text-center" numberOfLines={1}>
-            {failed ? "Couldn't play this episode. Check your connection and try again." : currentTrack?.artist}
+            {failed ? "Couldn't load the audio. Tap play to retry" : currentTrack?.artist}
           </Text>
         </View>
 
@@ -312,11 +326,11 @@ export default function TrackPlayerStatusBar() {
           <Pressable
             activeScale={0.85}
             onPress={async () =>
-              isPlaying ? TrackPlayer.pause() : TrackPlayer.play()
+              failed ? TrackPlayer.retry() : isPlaying ? TrackPlayer.pause() : TrackPlayer.play()
             }
           >
             <TabBarIcon
-              name={isPlaying ? "pause-circle-sharp" : "play-circle-sharp"}
+              name={isPlaying && !failed ? "pause-circle-sharp" : "play-circle-sharp"}
               color="white"
               size={56}
             />

@@ -55,8 +55,13 @@ export async function startDownload(id: number, url: string) {
   const partial = new File(Paths.cache, `${id}.part`);
   let lastProgressAt = Date.now();
   let lastCheckAt = Date.now();
+  let furthest = 0;
   const task = createDownloadResumable(url, partial.uri, {}, (p) => {
-    lastProgressAt = Date.now();
+    // Each retry starts again from zero, so only new ground counts
+    if (p.totalBytesWritten > furthest) {
+      furthest = p.totalBytesWritten;
+      lastProgressAt = Date.now();
+    }
     const progress = p.totalBytesExpectedToWrite > 0 ? p.totalBytesWritten / p.totalBytesExpectedToWrite : 0;
     const shown = states.get(id);
     if (shown?.status === "downloading" && progress - shown.progress >= 0.02) {
