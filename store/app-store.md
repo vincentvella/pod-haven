@@ -18,7 +18,7 @@ Follow your favorite podcasts, build a queue and pick up where you left off. No 
 
 podcast player,offline,queue,sleep timer,chapters,transcript,bookmarks,opml,rss,audio,shows
 
-## Description (1195/4000)
+## Description (1334/4000)
 
 Podpocket is a podcast player for iPhone and iPad that keeps your library on your device.
 
@@ -40,7 +40,7 @@ Search for podcasts, browse genres, and sort what you follow into folders. Movin
 AN ACCOUNT ONLY IF YOU WANT ONE
 If you use more than one device, sign in with your email address and your podcasts, queue, bookmarks and place in each episode stay the same on all of them. You can delete your account in the app at any time.
 
-No ads from us, no analytics and no tracking. Podcasts may contain their own ads.
+No ads from us, and no tracking across other apps or websites. Podpocket counts which features get used, under a random ID and never with what you listen to, and you can turn that off. Podcasts may contain their own ads.
 
 ## URLs and copyright
 
@@ -50,16 +50,16 @@ No ads from us, no analytics and no tracking. Podcasts may contain their own ads
 
 ## App Privacy answers
 
-Same as `privacyManifests` in `app.config.js`. Every purpose is App Functionality, and nothing is used for tracking.
+Same as `privacyManifests` in `app.config.js`. Nothing is used for tracking.
 
-| Data | Linked to the person | Why |
-|---|---|---|
-| Email Address | Yes | Optional sign-in |
-| User ID | Yes | Optional account |
-| Product Interaction | Yes | Listening history and places |
-| Other User Content | Yes | Podcasts, folders and bookmarks |
-| Device ID | No | Random installation ID sent when checking for updates (Expo) |
-| Crash Data | No | The error when an update doesn't start (Expo) |
+| Data | Purpose | Linked to the person | Why |
+|---|---|---|---|
+| Email Address | App Functionality | Yes | Optional sign-in |
+| User ID | App Functionality | Yes | Optional account |
+| Product Interaction | App Functionality, Analytics | Yes | Listening history and places, with an account. Also which screens and features get used, which is not linked to the person (PostHog) |
+| Other User Content | App Functionality | Yes | Podcasts, folders and bookmarks |
+| Device ID | App Functionality, Analytics | No | Random installation ID sent when checking for updates (Expo), and the random ID usage is counted under (PostHog) |
+| Crash Data | App Functionality | No | The error when an update doesn't start (Expo) |
 
 ## Age rating
 

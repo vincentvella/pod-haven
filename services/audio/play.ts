@@ -1,5 +1,6 @@
 import TrackPlayer from "react-native-track-player";
 import { Alert } from "react-native";
+import { analytics } from "@/services/analytics/analytics";
 import { convertItemsToTracks, PlayableRow } from "./convertEpisodesToTracks";
 import { getResumePosition } from "./progressHandlers";
 
@@ -16,6 +17,7 @@ export async function playEpisodes(rows: PlayableRow[], position?: number) {
   await TrackPlayer.add(tracks);
   if (startAt > 0) await TrackPlayer.seekTo(startAt);
   await TrackPlayer.play();
+  analytics?.capture("episode played", {});
 }
 
 /** Adds an episode to the end of what's playing, unless it is already there. */

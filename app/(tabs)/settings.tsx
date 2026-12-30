@@ -12,6 +12,7 @@ import { useListeningStats } from "@/hooks/useListeningStats";
 import { usePagePadding } from "@/hooks/usePagePadding";
 import { useRefresh } from "@/hooks/useRefresh";
 import { SKIP_INTERVAL_STEPS, SPEED_STEPS, useSettings } from "@/hooks/useSettings";
+import { analytics } from "@/services/analytics/analytics";
 import { exportOpml, importOpml } from "@/services/opml/opml";
 import { useColors } from "@/services/theme/useColors";
 import { signOut, useAccount } from "@/sync/account";
@@ -50,6 +51,7 @@ export default function SettingsScreen() {
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const account = useAccount();
+  const [sharing, setSharing] = useState(() => analytics?.isOn() ?? false);
 
   const onImport = async () => {
     setImporting(true);
@@ -63,6 +65,7 @@ export default function SettingsScreen() {
       const added = entries.flatMap(
         (e) => addPodcast({ feedUrl: e.feedUrl, collectionName: e.title }) ?? [],
       );
+      analytics?.capture("subscriptions imported", {});
       const failed = added.length ? await refresh(added) : [];
       const already = entries.length - added.length;
       Alert.alert(
@@ -164,6 +167,27 @@ export default function SettingsScreen() {
       {account && (
         <Section title="Account">
           <AccountSettings account={account} />
+        </Section>
+      )}
+
+      {analytics && (
+        <Section title="Anonymous usage">
+          <View className="flex-row items-center justify-between gap-4 min-h-[44px]">
+            <Text type="title" className="flex-1">Share anonymous usage</Text>
+            <Switch
+              accessibilityLabel="Share anonymous usage"
+              value={sharing}
+              onValueChange={(on) => {
+                analytics?.setOn(on);
+                setSharing(on);
+              }}
+              trackColor={{ true: colors.moss, false: colors.raised }}
+            />
+          </View>
+          <Text type="subtitle">
+            Counts which screens and features get used, under a random ID. It never includes your podcasts, what you
+            listen to or your email address.
+          </Text>
         </Section>
       )}
 

@@ -27,7 +27,7 @@ const PIECES: Record<string, string> = {
 };
 
 const PAGES = [
-  { path: "/", file: "index.html", title: "Podpocket: podcasts, kept on your device", description: "A podcast player for iPhone and iPad with a queue that fills itself. No account needed, no analytics and no tracking." },
+  { path: "/", file: "index.html", title: "Podpocket: podcasts, kept on your device", description: "A podcast player for iPhone and iPad with a queue that fills itself. No account needed, and no ads from us." },
   { path: "/privacy", file: "privacy.html", title: "Privacy · Podpocket", description: "What Podpocket keeps on your device, what an account stores, and how to delete it." },
   { path: "/support", file: "support.html", title: "Support · Podpocket", description: "Help with importing podcasts, playback and your account, and how to reach us." },
 ];
