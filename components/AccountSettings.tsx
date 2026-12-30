@@ -47,7 +47,7 @@ export function AccountSettings({ account }: { account: SyncState }) {
   const onDelete = () => {
     Alert.alert(
       "Delete your account?",
-      "This erases your account and everything saved to it, and signs out your other devices. The podcasts on each device stay there. It cannot be undone.",
+      `This erases ${account.email ? `the account for ${account.email}` : "your account"} and everything saved to it, and signs out your other devices. The podcasts on each device stay there. It cannot be undone.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -82,6 +82,7 @@ export function AccountSettings({ account }: { account: SyncState }) {
   }
   return (
     <>
+      {account.email && <Text>Signed in as {account.email}</Text>}
       <Text type="subtitle" accessibilityLiveRegion="polite">{describe(account)}</Text>
       {account.status === "signed-out" && (
         <Button label="Sign in again" kind="primary" onPress={onSignIn} />

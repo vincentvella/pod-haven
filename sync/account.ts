@@ -113,7 +113,7 @@ export async function deleteAccount() {
 
 export const isSignedIn = () => !!account?.state().signedIn;
 
-const FAILED: SyncState = { signedIn: false, user: null, status: "failed", waiting: 0 };
+const FAILED: SyncState = { signedIn: false, user: null, email: null, status: "failed", waiting: 0 };
 
 /** Null while opening, and in a build without a cloud. */
 export function useAccount(): SyncState | null {
