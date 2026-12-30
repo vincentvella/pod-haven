@@ -110,6 +110,8 @@ export async function deleteAccount() {
 
 export const isSignedIn = () => !!account?.state().signedIn;
 
+const FAILED: SyncState = { signedIn: false, user: null, status: "failed", waiting: 0 };
+
 /** Null while opening, and in a build without a cloud. */
 export function useAccount(): SyncState | null {
   const [state, setState] = useState(() => account?.state() ?? null);
@@ -117,7 +119,8 @@ export function useAccount(): SyncState | null {
     let stop: (() => void) | undefined;
     let gone = false;
     opened.then((a) => {
-      if (!a || gone) return;
+      if (gone) return;
+      if (!a) return setState(cloud && clerkKey ? FAILED : null);
       const show = () => setState(a.state());
       show();
       stop = a.subscribe(show);

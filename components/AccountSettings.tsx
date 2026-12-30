@@ -68,6 +68,7 @@ export function AccountSettings({ account }: { account: SyncState }) {
     );
   };
 
+  if (!account.signedIn && account.status === "failed") return <Text type="subtitle">{describe(account)}</Text>;
   if (!account.signedIn) {
     return (
       <>
