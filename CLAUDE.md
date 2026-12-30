@@ -10,6 +10,6 @@ See `README.md` for how to run it and where things are.
 - **`LOGIN_SECRET`** signs every device's login. Changing it signs everyone out.
 - **Database queries on screen** use `db/hooks/useLiveQuery.ts`, not Drizzle's own hook, which freezes the app when thousands of rows change.
 - **Anonymous usage counts** (`services/analytics/analytics.ts`) go to PostHog over its HTTP API. One PostHog project is shared by all our apps, so filter by `app` = `podpocket`. Send only what's in `Events`, never a podcast, episode, feed address or search, and never tie it to the account. It's off, with its setting hidden, without `EXPO_PUBLIC_POSTHOG_KEY`, which only the production profile has. The policy says IP addresses aren't kept, so "Discard client IP data" must stay on in PostHog.
-- **App Privacy:** keep `privacyManifests` in `app.config.js`, `store/app-store.md` and the policy at vellapps.com/privacy/apps/podpocket saying the same thing.
+- **App Privacy:** keep `privacyManifests` in `app.config.js`, `store/app-store.md` and the policy saying the same thing. The policy is in two places: `site/privacy.html` (podpocket.app/privacy) and vellapps.com/privacy/apps/podpocket, which the app and the listing link to.
 - **Expected noise in the log:** "can not be found in the Objective-C definition of the TrackPlayerModule". We don't use those sleep timer methods.
 - There is no CarPlay or Android Auto support.

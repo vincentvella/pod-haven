@@ -13,6 +13,7 @@
     "generate:migration": "drizzle-kit generate",
     "generate:sync-migration": "drizzle-kit generate --dialect sqlite --schema sync/definition.ts --out sync/migrations && tidesync-migrations sync/migrations sync/migrations.gen.ts",
     "list": "bun run ./scripts/list.ts",
+    "site": "bun scripts/build-site.ts",
     "typecheck": "tsc --noEmit"
   },
   "jest": {
