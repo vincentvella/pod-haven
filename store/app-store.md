@@ -58,8 +58,8 @@ Same as `privacyManifests` in `app.config.js`. Nothing is used for tracking.
 | User ID | App Functionality | Yes | Optional account |
 | Product Interaction | App Functionality, Analytics | Yes | Listening history and places, with an account. Also which screens and features get used, which is not linked to the person (PostHog) |
 | Other User Content | App Functionality | Yes | Podcasts, folders and bookmarks |
-| Device ID | App Functionality, Analytics | No | Random installation ID sent when checking for updates (Expo), and the random ID usage is counted under (PostHog) |
-| Crash Data | App Functionality | No | The error when an update doesn't start (Expo) |
+| Device ID | App Functionality, Analytics | No | Random installation ID sent when checking for updates (Expo), and the random ID usage and errors are reported under (PostHog) |
+| Crash Data | App Functionality, Analytics | No | The error when an update doesn't start (Expo), and errors in the app's code (PostHog) |
 
 ## Age rating
 

@@ -50,24 +50,11 @@ function DrizzleStudio() {
   return null;
 }
 
-/** Counts app opens and screens. Segments name the route ("podcast/[id]"), never which podcast. */
-function CountUsage() {
+/** Counts screens. Segments name the route ("podcast/[id]"), never which podcast. */
+function CountScreens() {
   const screen = useSegments().filter((s) => !s.startsWith("(")).join("/");
   useEffect(() => {
-    // iOS can start the app in the background, where nobody has opened it yet
-    let away = AppState.currentState === "background";
-    if (!away) analytics?.capture("Application Opened", {});
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "background") away = true;
-      else if (state === "active" && away) {
-        away = false;
-        analytics?.capture("Application Opened", {});
-      }
-    });
-    return () => sub.remove();
-  }, []);
-  useEffect(() => {
-    if (screen) analytics?.capture("$screen", { $screen_name: screen }); // empty while redirecting to the first tab
+    if (screen) analytics?.screen(screen); // empty while redirecting to the first tab
   }, [screen]);
   return null;
 }
@@ -141,7 +128,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
       <ActionSheetProvider>
         {__DEV__ && <DrizzleStudio />}
-        <CountUsage />
+        <CountScreens />
         <ThemeProvider value={theme}>
           <Stack>
             <Stack.Screen name="(tabs)" options={{ title: "Podpocket", headerShown: false }} />
