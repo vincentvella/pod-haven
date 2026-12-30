@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { FlashList } from "@shopify/flash-list";
 import { eq } from "drizzle-orm";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -76,7 +77,8 @@ export default function HistoryScreen() {
   const { top } = useSafeAreaInsets();
   const paddingHorizontal = usePagePadding();
   const colors = useColors();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Listened");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState(TABS.find((t) => t === params.tab) ?? "Listened");
   const [limit, setLimit] = useState(50);
   const listened = useListenedEpisodes(limit);
   const bookmarks = useAllBookmarks(limit);

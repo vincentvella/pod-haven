@@ -77,4 +77,10 @@ Episodes come from each podcast's public RSS feed, which its publisher provides 
 
 ## Screenshots
 
-`scripts/screenshots.sh` takes them from a build of the `screenshots` profile, with made-up shows and covers (`services/screenshots.ts`). App Store Connect requires the iPhone 17 Pro size (1206 x 2622) and the 13-inch iPad size (2064 x 2752). The 6.9-inch iPhone size (1320 x 2868) is optional.
+App Review turned down plain screenshots for another of our apps, so these are captioned panels that tell a story. The shows and covers are made up (`services/screenshots.ts`).
+
+1. `launchbay build --platform ios --simulator --profile screenshots`
+2. `scripts/screenshots.sh` captures the screens from that build
+3. `bun scripts/frame-screenshots.ts` adds the captions, which are in the script
+
+App Store Connect requires the iPhone 17 Pro size (1206 x 2622) and the 13-inch iPad size (2064 x 2752). iPhone gets six panels and iPad three.
