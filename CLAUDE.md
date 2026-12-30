@@ -9,6 +9,6 @@ See `README.md` for how to run it and where things are.
 - **Launchbay's simulator builds never show the Account section.** They're unsigned, so iOS refuses them the keychain (`A required entitlement isn't present`) and `openSync` fails. Re-signing the finished app doesn't help. Test accounts in a development build, or in one that Xcode signs while building.
 - **`LOGIN_SECRET`** signs every device's login. Changing it signs everyone out.
 - **Database queries on screen** use `db/hooks/useLiveQuery.ts`, not Drizzle's own hook, which freezes the app when thousands of rows change.
-- **App Privacy:** keep `privacyManifests` in `app.config.js`, `store/app-store.md` and the policy at vellapps.com/privacy/apps/podpocket saying the same thing.
+- **App Privacy:** keep `privacyManifests` in `app.config.js`, `store/app-store.md` and the policy saying the same thing. The policy is in two places: `site/privacy.html` (podpocket.app/privacy) and vellapps.com/privacy/apps/podpocket, which the app and the listing link to.
 - **Expected noise in the log:** "can not be found in the Objective-C definition of the TrackPlayerModule". We don't use those sleep timer methods.
 - There is no CarPlay or Android Auto support.

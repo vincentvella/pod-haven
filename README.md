@@ -27,6 +27,7 @@ bun run typecheck
 - `cloud/`: the sync server, a Cloudflare Worker with one Durable Object for each account
 - `widgets/`: the Now Playing widget and Live Activity
 - `store/app-store.md`: the App Store listing
+- `site/`: podpocket.app. `bun run site` builds it into `site/dist`
 
 ## Sync
 
