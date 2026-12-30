@@ -6,6 +6,10 @@ export const feedKey = (url: string) =>
 export const isNew = (created: number | null, from: number | null) =>
   from !== null && created !== null && created >= from;
 
+/** Where the queue of a show starts when all of it belongs there. */
+export const queueStart = (episodes: { created?: number | null }[]) =>
+  episodes.reduce((min, e) => Math.min(min, Math.max(0, e.created ?? min)), Date.now());
+
 type Place = { position: number; at: number; seen: number };
 
 // A device can save once more just after telling the others, which must not look like news to them

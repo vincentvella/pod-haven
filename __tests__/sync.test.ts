@@ -175,7 +175,7 @@ test("a show, its folder, speed and queue reach the other device, and later news
   phone.sync.record({ type: "speed", feed: "a.co/f", speed: 1.5 });
   await settle();
   expect(tablet.all("select feedUrl, folder, collectionName from podcasts")).toEqual([{ feedUrl: "https://a.co/f", folder: "News", collectionName: "https://a.co/f" }]);
-  expect(tablet.queue()).toEqual(["2"]);
+  expect(tablet.queue()).toEqual(["1", "2"]);
   expect(await tablet.speeds.getPodcastSpeed("https://a.co/f", 1)).toBe(1.5);
 
   feeds["https://a.co/f"] = feed(ep("1", 9), ep("2", 5), ep("3", 1));
@@ -183,7 +183,7 @@ test("a show, its folder, speed and queue reach the other device, and later news
   await tablet.play.dismissEpisode(tablet.id("2"));
   await tablet.refresh();
   await settle();
-  expect([phone.queue(), tablet.queue()]).toEqual([["3"], ["3"]]);
+  expect([phone.queue(), tablet.queue()]).toEqual([["1", "3"], ["1", "3"]]);
 
   tablet.api.removePodcast(tablet.all("select id from podcasts")[0].id);
   await settle();
@@ -197,11 +197,11 @@ test("two existing libraries become one, without duplicates or losing either que
   await phone.subscribe("https://a.co/f");
   await tablet.subscribe("http://A.co/f/");
   await tablet.subscribe("https://b.co");
-  await phone.play.addToQueue(phone.id("1"));
+  for (const id of ["2", "3"]) await phone.play.dismissEpisode(phone.id(id));
   await phone.play.markEpisodeAsListened(phone.id("4"));
   await phone.play.saveEpisodeProgress(phone.id("1"), 40);
   await phone.marks.addBookmark(phone.id("1"), 7, "here");
-  await tablet.play.addToQueue(tablet.id("2"));
+  for (const id of ["1", "3"]) await tablet.play.dismissEpisode(tablet.id(id));
   await tablet.play.saveEpisodeProgress(tablet.id("1"), 900);
   tablet.db.expoDb.raw.exec("update episodes set progressAt = null");
   tablet.db.expoDb.raw.exec(`insert into bookmarks (episodeId, episodeDbId, position, createdAt) values ('2', ${tablet.id("2")}, 5, 123)`);
@@ -247,6 +247,26 @@ test("an offline phone doesn't undo the tablet's progress, but going back on pur
   expect([phone.place("1"), tablet.place("1")]).toEqual([120, 120]);
 });
 
+test("where you were in a show reaches the other device, even one followed when only the newest was queued", async () => {
+  feeds.a = feed(ep("1", 9), ep("2", 5), ep("3", 1));
+  const [phone, tablet] = [await device(), await device()];
+  await settle();
+  // How build 1 left it
+  const show = phone.api.addPodcast({ feedUrl: "a", collectionName: "a" });
+  phone.sync.record({ type: "start", feed: "a", from: Math.floor((NOW - DAY) / 1000) * 1000 });
+  await settle();
+  await phone.api.refreshPodcast(show);
+  await settle();
+  expect([phone.queue(), tablet.queue()]).toEqual([["3"], ["3"]]);
+
+  phone.api.setPlaceInShow(show.id, phone.all("select created from episodes where episodeId = '1'")[0]);
+  await settle();
+  for (const d of [phone, tablet]) expect([d.queue(), d.listened()]).toEqual([["2", "3"], ["1"]]);
+  phone.api.setPlaceInShow(show.id, null);
+  await settle();
+  for (const d of [phone, tablet]) expect([d.queue(), d.listened()]).toEqual([["1", "2", "3"], []]);
+});
+
 test("a paused player moves to the new place, a playing one is left alone", async () => {
   feeds.a = feed(ep("1", 1));
   const [phone, tablet] = [await device(), await device()];
@@ -277,10 +297,10 @@ test("what was done offline arrives, and nothing is deleted before the device ha
   await tablet.marks.addBookmark(tablet.id("2"), 30);
   await settle();
   expect(tablet.shows()).toEqual(["a", "b"]);
-  expect(phone.queue()).toEqual(["2"]);
+  expect(phone.queue()).toEqual(["1", "2"]);
   tablet.account.go("online");
   await settle();
-  expect([phone.shows(), phone.queue(), phone.listened()]).toEqual([["a", "b"], ["b1"], ["2"]]);
+  expect([phone.shows(), phone.queue(), phone.listened()]).toEqual([["a", "b"], ["1", "b1"], ["2"]]);
   const at = "select listenedAt from episodes where listened";
   expect(phone.all(at)).toEqual(tablet.all(at));
   await phone.marks.deleteBookmark(phone.all("select id from bookmarks")[0].id);

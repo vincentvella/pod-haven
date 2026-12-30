@@ -5,7 +5,7 @@ import Storage from "expo-sqlite/kv-store";
 import { and, eq } from "drizzle-orm";
 import { useEffect, useState } from "react";
 import type { SyncAccount, SyncState } from "tidesync/expo";
-import { definition, episodes, MAX_EPISODES, MAX_ITEMS, shows, type Change, type Item } from "./definition";
+import { definition, episodes, MAX_EPISODES, shows, type Change, type Item } from "./definition";
 import migrations from "./migrations.gen";
 import { feedKey } from "./rules";
 
@@ -16,6 +16,9 @@ export type Account = SyncAccount<Change>;
 
 const chunks = <T>(all: T[], size: number) =>
   Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size));
+
+// The cloud keeps each change in one row of at most 2 MB, and an item can hold 200 episodes
+const ITEMS_PER_CHANGE = 10;
 
 type States = Extract<Item, { type: "state" }>["episodes"];
 /** Items for any number of one show's episodes. "state" is what the person did, "assume" what a device worked out. */
@@ -52,7 +55,7 @@ export function record(...items: Item[]) {
   }
   if (!account.state().signedIn) return;
   try {
-    account.change(...chunks(items, MAX_ITEMS).map((some) => ({ id: randomUUID(), items: some })));
+    account.change(...chunks(items, ITEMS_PER_CHANGE).map((some) => ({ id: randomUUID(), items: some })));
   } catch (e) {
     // What they did on this device must work regardless
     console.warn("[sync] not recorded", e);

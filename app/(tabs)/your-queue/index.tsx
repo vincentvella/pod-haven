@@ -126,7 +126,7 @@ export default function QueueScreen() {
           !loaded ? (
             <ActivityIndicator className="mt-16" color={colors.faint} />
           ) : podcasts.length === 0 ? (
-            <EmptyState title="No shows here yet" message="Follow a podcast and its newest episode lands here">
+            <EmptyState title="No shows here yet" message="Follow a podcast and its episodes land here">
               <Button label="Find a podcast" kind="primary" onPress={() => router.navigate("/(tabs)/search")} />
             </EmptyState>
           ) : (

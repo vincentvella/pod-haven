@@ -18,12 +18,12 @@ Follow your favorite podcasts, build a queue and pick up where you left off. No 
 
 podcast player,offline,queue,sleep timer,chapters,transcript,bookmarks,opml,rss,audio,shows
 
-## Description (1164/4000)
+## Description (1195/4000)
 
 Podpocket is a podcast player for iPhone and iPad that keeps your library on your device.
 
 A QUEUE THAT FILLS ITSELF
-Follow a show and its newest episode goes into your queue. Older ones stay on the show's page until you want them.
+Follow a show and its episodes go into your queue, newest first. Already a listener? Show Podpocket the last one you heard and it skips the rest.
 
 PICK UP WHERE YOU LEFT OFF
 Podpocket remembers your place in every episode. Set a speed for each show, choose how far the skip buttons go, and fall asleep with the sleep timer.

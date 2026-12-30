@@ -4,7 +4,7 @@ import {
   podcasts as podcastsTable,
   episodes as episodesTable,
 } from "@/db/schema";
-import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, not, or, sql } from "drizzle-orm";
 import {
   fetchFeed,
   parseChannel,
@@ -16,7 +16,7 @@ import {
 import { notifyNewEpisodes } from "@/services/notifications/episodeNotifications";
 import { sweepDownloads } from "@/services/downloads/downloads";
 import { opened, record, stateItems, syncedShow } from "@/sync/account";
-import { feedKey, isNew } from "@/sync/rules";
+import { feedKey, isNew, queueStart } from "@/sync/rules";
 
 export type Podcast = typeof podcastsTable.$inferSelect;
 type NewEpisode = typeof episodesTable.$inferInsert;
@@ -99,15 +99,13 @@ export async function refreshPodcast(podcast: Podcast): Promise<number> {
     }
   }
 
-  // A new subscription puts only its newest episode in the queue; the rest wait on its page
+  // A new subscription puts every episode in the queue; "Where were you?" on its page takes out the heard ones
   if (saved.length === 0 && added.length > 0) {
-    const first = added.reduce((a, b) => ((b.created ?? 0) > (a.created ?? 0) ? b : a));
-    for (const episode of added) episode.dismissed = episode !== first;
     if (synced?.from != null) {
       // Another device subscribed first, and knows what was new then
       for (const episode of added) episode.dismissed = !isNew(episode.created ?? null, synced.from);
     } else if (synced) {
-      synced.from = Math.min(first.created ?? now, now);
+      synced.from = queueStart(added);
       record({ type: "start", feed: synced.feed, from: synced.from });
     }
   }
@@ -259,4 +257,36 @@ export async function dismissEpisodesOlderThan(
     record(...stateItems("state", feedKey(podcast.feedUrl), queued.map((e) => ({ episode: e.episodeId!, state: "dismissed", at }))));
   }
   await db.update(episodesTable).set({ dismissed: true }).where(older);
+}
+
+/**
+ * Says where the listener is in a show: the given episode and everything older counts as listened,
+ * and the rest goes in the queue. Null when they haven't started. Doing it again corrects it:
+ * only episodes finished in the app, which have a time, stay listened whatever is picked.
+ */
+export function setPlaceInShow(podcastId: number, last: { created: number | null } | null) {
+  const ofShow = and(eq(episodesTable.podcastId, podcastId), or(eq(episodesTable.listened, false), isNull(episodesTable.listenedAt)));
+  // Undated episodes are listed last, so they count as the oldest
+  const heard = last ? sql`coalesce(${episodesTable.created}, 0) <= ${last.created ?? 0}` : sql`false`;
+  const podcast = db.select().from(podcastsTable).where(eq(podcastsTable.id, podcastId)).get();
+  const columns = { episode: episodesTable.episodeId };
+  const known = isNotNull(episodesTable.episodeId);
+  const toHeard = db.select(columns).from(episodesTable).where(and(ofShow, heard, known, eq(episodesTable.listened, false))).all();
+  const toQueue = db
+    .select(columns)
+    .from(episodesTable)
+    .where(and(ofShow, not(heard), known, or(eq(episodesTable.listened, true), eq(episodesTable.dismissed, true))))
+    .all();
+  db.transaction((tx) => {
+    // No time, because nobody knows when: that keeps them out of the history and the listening stats
+    tx.update(episodesTable).set({ listened: true, listenedAt: null }).where(and(ofShow, heard)).run();
+    tx.update(episodesTable).set({ listened: false, dismissed: false }).where(and(ofShow, not(heard))).run();
+  });
+  if (!podcast?.feedUrl) return;
+  const feed = feedKey(podcast.feedUrl);
+  const at = Date.now();
+  record(
+    ...stateItems("state", feed, toHeard.map((e) => ({ episode: e.episode!, state: "listened", at: 0 }))),
+    ...stateItems("state", feed, toQueue.map((e) => ({ episode: e.episode!, state: "queued", at }))),
+  );
 }

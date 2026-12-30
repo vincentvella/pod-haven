@@ -1,7 +1,7 @@
 import { migrate } from "drizzle-orm/expo-sqlite/migrator";
 import migrations from "../drizzle/migrations";
 import { db, expoDb } from "@/db/db";
-import { addPodcast, refreshPodcast, refreshPodcasts, removePodcast } from "@/api/podcasts";
+import { addPodcast, refreshPodcast, refreshPodcasts, removePodcast, setPlaceInShow } from "@/api/podcasts";
 import { notifyNewEpisodes } from "@/services/notifications/episodeNotifications";
 
 jest.mock("@/db/db", () => {
@@ -44,14 +44,14 @@ const subscribe = (feedUrl: string) => addPodcast({ feedUrl, collectionName: fee
 test("finds new episodes whatever order the feed is in", async () => {
   feeds.a = feed(ep("1", 3), ep("2", 2));
   const show = subscribe("a");
-  expect(await refreshPodcast(show)).toBe(1);
-  expect(queue()).toEqual(["2"]);
+  expect(await refreshPodcast(show)).toBe(2);
+  expect(queue()).toEqual(["1", "2"]);
   expect(notifyNewEpisodes).not.toHaveBeenCalled();
 
   feeds.a = feed(ep("1", 3), ep("2", 2), ep("3", 1));
   expect(await refreshPodcast(show)).toBe(1);
   expect(await refreshPodcast(show)).toBe(0);
-  expect(queue()).toEqual(["2", "3"]);
+  expect(queue()).toEqual(["1", "2", "3"]);
   expect(notifyNewEpisodes).toHaveBeenCalledTimes(1);
 });
 
@@ -123,8 +123,8 @@ test("a feed that finishes loading after unsubscribing leaves nothing behind", a
 
 test("a feed with thousands of episodes is saved whole", async () => {
   feeds.a = feed(...Array.from({ length: 3000 }, (_, i) => ep(`e${i}`, i)));
-  expect(await refreshPodcast(subscribe("a"))).toBe(1);
-  expect(queue()).toEqual(["e0"]);
+  expect(await refreshPodcast(subscribe("a"))).toBe(3000);
+  expect(queue()).toHaveLength(3000);
   expect(raw.prepare("select count(*) n from episodes").get().n).toBe(3000);
 });
 
@@ -145,4 +145,33 @@ test("a show's page searches and filters every episode, not just the ones on scr
   expect(await titles(1, true, "")).toEqual(["Newish"]);
   expect(await titles(1, true, "bird")).toEqual(["Bird boxes"]);
   expect(await titles(5, false, "")).toEqual(["New", "Newish", "Bird boxes"]);
+});
+
+test("the queue goes by date, either way round", async () => {
+  feeds.a = feed(ep("mid", 5), ep("new", 1), ep("old", 90));
+  await refreshPodcast(subscribe("a"));
+  const { queueQuery } = require("@/db/hooks/episodes");
+  const order = async (o: string) => (await queueQuery(5, o)).map((r: any) => r.episodes.title);
+  expect(await order("newest")).toEqual(["new", "mid", "old"]);
+  expect(await order("oldest")).toEqual(["old", "mid", "new"]);
+});
+
+test("saying where you were hears everything up to there, and picking again corrects it", async () => {
+  feeds.a = feeds.b = feed(ep("4", 1), ep("3", 2), ep("2", 3), ep("1", 4), ep("undated", null));
+  const [show, other] = [subscribe("a"), subscribe("b")];
+  await refreshPodcasts([show, other]);
+  raw.exec(`update episodes set listened = 1, listenedAt = 5 where episodeId = '4' and podcastId = ${show.id}`);
+  const heard = () => raw.prepare("select episodeId, listenedAt from episodes where listened order by episodeId").all().map((r: any) => [r.episodeId, r.listenedAt]);
+  const mine = () => raw.prepare(`select episodeId from episodes where not dismissed and not listened and podcastId = ${show.id} order by episodeId`).all().map((r: any) => r.episodeId);
+  const at = (id: string) => raw.prepare("select created from episodes where episodeId = ?").get(id);
+
+  setPlaceInShow(show.id, at("3"));
+  expect(heard()).toEqual([["1", null], ["2", null], ["3", null], ["4", 5], ["undated", null]]);
+  expect(mine()).toEqual([]);
+  setPlaceInShow(show.id, at("1"));
+  expect(heard()).toEqual([["1", null], ["4", 5], ["undated", null]]);
+  expect(mine()).toEqual(["2", "3"]);
+  setPlaceInShow(show.id, null);
+  expect(heard()).toEqual([["4", 5]]);
+  expect(mine()).toEqual(["1", "2", "3", "undated"]);
 });

@@ -6,8 +6,9 @@ import { eq } from "drizzle-orm";
 import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { useActiveTrack, useIsPlaying } from "react-native-track-player";
 import { setPodcastFolder } from "@/api/folders";
-import { dismissEpisodesOlderThan } from "@/api/podcasts";
+import { dismissEpisodesOlderThan, setPlaceInShow } from "@/api/podcasts";
 import { Artwork } from "@/components/Artwork";
+import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { EpisodeRow } from "@/components/EpisodeRow";
@@ -29,7 +30,7 @@ import { confirmRemovePodcast } from "@/utils/confirmRemovePodcast";
 import { getId } from "@/utils/getId";
 
 type Episode = typeof episodesTable.$inferSelect;
-const FILTERS = ["Unheard", "All"] as const;
+const FILTERS = ["All", "Unheard"] as const;
 
 export default function PodcastScreen() {
   const navigation = useNavigation();
@@ -38,8 +39,9 @@ export default function PodcastScreen() {
   const colors = useColors();
   const paddingHorizontal = usePagePadding();
   const [limit, setLimit] = useState(50);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("Unheard");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
   const [search, setSearch] = useState("");
+  const [placing, setPlacing] = useState(false);
   const activeId = useActiveTrack()?.id;
   const { playing } = useIsPlaying();
 
@@ -130,13 +132,32 @@ export default function PodcastScreen() {
     });
   };
 
+  const onPlace = (last: Episode | null) => {
+    Alert.alert(
+      last ? "Is this the last one you heard?" : "Start from the beginning?",
+      last
+        ? `“${last.title ?? "This episode"}” and everything older will be marked as listened. Newer episodes go in your queue.`
+        : "Every episode you haven't finished goes in your queue.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: last ? "Yes" : "Add them all",
+          onPress: () => {
+            setPlaceInShow(podcast.id, last);
+            setPlacing(false);
+          },
+        },
+      ],
+    );
+  };
+
   return (
     <View className="flex-1 bg-page">
       <FlashList
         maintainVisibleContentPosition={{ disabled: true }}
         keyExtractor={(item) => String(item.id)}
         data={episodes}
-        extraData={[activeId, playing]}
+        extraData={[activeId, playing, placing]}
         contentContainerStyle={{ paddingHorizontal, paddingBottom: 24 }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -146,10 +167,13 @@ export default function PodcastScreen() {
             <EpisodeRow
               episode={item}
               note={item.listened ? "Listened" : item.dismissed ? undefined : "In queue"}
+              listened={!!item.listened}
+              hint={placing ? "Marks this and older episodes as listened" : undefined}
               current={current}
               playing={current && !!playing}
               onPress={() =>
-                current ? router.navigate("/player") : playEpisodes([{ episodes: item, podcasts: podcast }])
+                placing ? onPlace(item)
+                  : current ? router.navigate("/player") : playEpisodes([{ episodes: item, podcasts: podcast }])
               }
               onMore={() => onMore(item)}
             />
@@ -171,6 +195,16 @@ export default function PodcastScreen() {
                   onPress={toggleNotify}
                 />
               )}
+              {!placing && (
+                <Chip
+                  label="Where were you?"
+                  icon="flag-outline"
+                  onPress={() => {
+                    setFilter("All");
+                    setPlacing(true);
+                  }}
+                />
+              )}
               <Chip
                 label={podcast.folder ?? "Add to folder"}
                 icon="folder-outline"
@@ -178,6 +212,16 @@ export default function PodcastScreen() {
                 onPress={onAssignFolder}
               />
             </View>
+            {placing ? (
+              <View className="w-full gap-3 rounded-xl bg-raised p-4">
+                <Text type="title">Tap the last episode you heard</Text>
+                <Text>It and everything older will be marked as listened. Newer episodes go in your queue.</Text>
+                <View className="flex-row flex-wrap gap-2">
+                  <Button label="I haven't started" kind="primary" onPress={() => onPlace(null)} />
+                  <Button label="Cancel" onPress={() => setPlacing(false)} />
+                </View>
+              </View>
+            ) : null}
             <View className="w-full gap-3">
               <SearchField
                 placeholder="Search episodes"

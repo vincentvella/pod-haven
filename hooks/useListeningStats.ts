@@ -1,7 +1,7 @@
 import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { db } from "@/db/db";
 import { episodes, podcasts } from "@/db/schema";
-import { eq, and, gte, desc, sql } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { convertItunesDuraitonToSeconds } from "@/services/audio/convertEpisodesToTracks";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,7 +17,8 @@ export function useListeningStats() {
         podcastId: episodes.podcastId,
       })
       .from(episodes)
-      .where(eq(episodes.listened, true)),
+      // Without a time, it was heard before the show was followed here
+      .where(and(eq(episodes.listened, true), isNotNull(episodes.listenedAt))),
   );
 
   const { data: podcastList } = useLiveQuery(
