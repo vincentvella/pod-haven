@@ -50,9 +50,9 @@ export default {
           collected("ProductInteraction", true, "Analytics"),
           collected("OtherUserContent", true),
           // expo-updates sends a random installation id, and the error when an update doesn't start;
-          // services/analytics sends a random id of its own
+          // services/analytics sends a random id of its own, and errors in the app's code
           collected("DeviceID", false, "Analytics"),
-          collected("CrashData", false),
+          collected("CrashData", false, "Analytics"),
         ],
       },
     },
@@ -98,6 +98,8 @@ export default {
           ],
         },
       ],
+      // Sends PostHog the source maps that make error reports readable. Fails the build without `bunx hog auth login`.
+      ...(process.env.POSTHOG_UPLOAD === "1" ? ["posthog-react-native/expo"] : []),
     ],
     experiments: {
       typedRoutes: true,

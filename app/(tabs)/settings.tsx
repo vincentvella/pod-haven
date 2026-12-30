@@ -171,11 +171,11 @@ export default function SettingsScreen() {
       )}
 
       {analytics && (
-        <Section title="Anonymous usage">
+        <Section title="Anonymous usage and errors">
           <View className="flex-row items-center justify-between gap-4 min-h-[44px]">
-            <Text type="title" className="flex-1">Share anonymous usage</Text>
+            <Text type="title" className="flex-1">Share anonymous usage and errors</Text>
             <Switch
-              accessibilityLabel="Share anonymous usage"
+              accessibilityLabel="Share anonymous usage and errors"
               value={sharing}
               onValueChange={(on) => {
                 analytics?.setOn(on);
@@ -185,8 +185,8 @@ export default function SettingsScreen() {
             />
           </View>
           <Text type="subtitle">
-            Counts which screens and features get used, under a random ID. It never includes your podcasts, what you
-            listen to or your email address.
+            Which screens and features get used and what goes wrong, under a random ID. It never includes your podcasts,
+            what you listen to or your email address.
           </Text>
         </Section>
       )}
