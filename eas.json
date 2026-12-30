@@ -25,6 +25,15 @@
       "env": {
         "APP_VARIANT": "production"
       }
+    },
+    "screenshots": {
+      "extends": "production",
+      "autoIncrement": false,
+      "env": {
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_STORE_SCREENSHOTS": "1"
+      },
+      "ios": { "simulator": true }
     }
   },
   "submit": {

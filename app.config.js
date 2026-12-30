@@ -13,6 +13,14 @@ const getVariantInfo = () => {
 // The slug keeps the old name because the EAS project (projectId below) is registered under it.
 const [appName, bundleId] = getVariantInfo();
 
+// What the app sends off the device. Keep it the same as the App Privacy answers in store/app-store.md.
+const collected = (type, linked) => ({
+  NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+  NSPrivacyCollectedDataTypeLinked: linked,
+  NSPrivacyCollectedDataTypeTracking: false,
+  NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+});
+
 export default {
   expo: {
     name: appName,
@@ -33,6 +41,18 @@ export default {
       infoPlist: {
         UIBackgroundModes: ["audio"],
         ITSAppUsesNonExemptEncryption: false,
+      },
+      privacyManifests: {
+        NSPrivacyTracking: false,
+        NSPrivacyCollectedDataTypes: [
+          collected("EmailAddress", true),
+          collected("UserID", true),
+          collected("ProductInteraction", true),
+          collected("OtherUserContent", true),
+          // expo-updates sends a random installation id, and the error when an update doesn't start
+          collected("DeviceID", false),
+          collected("CrashData", false),
+        ],
       },
     },
     android: {

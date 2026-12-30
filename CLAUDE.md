@@ -1,0 +1,13 @@
+# Podpocket
+
+See `README.md` for how to run it and where things are.
+
+- **Bundle ids:** `com.vellapps.podpocket.dev` (development), `.preview`, and `com.vellapps.podpocket` (production), chosen by `APP_VARIANT` in `app.config.js`. The Expo project's slug is still `pod-haven`.
+- **Needs a development build**, not Expo Go. `ios/` is generated and ignored, so change native settings in `app.config.js`.
+- **`EXPO_PUBLIC_STORE_SCREENSHOTS=1`** (the `screenshots` profile) erases the library at launch and fills it with made-up shows. Use it only for store screenshots, never ship it, and don't take visual baselines from it.
+- **Accounts are missing** from any build without the two `EXPO_PUBLIC_*` values in `.env.example`. Launchbay doesn't copy `.env.local`, so production builds need them set separately. Check that Settings shows Account before uploading.
+- **`LOGIN_SECRET`** signs every device's login. Changing it signs everyone out.
+- **Database queries on screen** use `db/hooks/useLiveQuery.ts`, not Drizzle's own hook, which freezes the app when thousands of rows change.
+- **App Privacy:** keep `privacyManifests` in `app.config.js`, `store/app-store.md` and the policy at vellapps.com/privacy/apps/podpocket saying the same thing.
+- **Expected noise in the log:** "can not be found in the Objective-C definition of the TrackPlayerModule". We don't use those sleep timer methods.
+- There is no CarPlay or Android Auto support.

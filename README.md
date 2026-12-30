@@ -1,50 +1,43 @@
-# Welcome to your Expo app 👋
+# Podpocket
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A podcast player for iPhone and iPad, built with Expo. The library lives on the device. Signing in is optional and keeps a person's own devices the same.
 
-## Get started
+## Run it
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-    npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Podpocket needs a development build, because Expo Go doesn't include its audio player or widget.
 
 ```bash
-npm run reset-project
+bun install
+bunx expo run:ios
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+After that, `bun start` is enough until native code changes.
 
-## Learn more
+```bash
+bun run test
+bun run typecheck
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## Where things are
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- `app/`: screens (Expo Router)
+- `services/`: playback, feeds, downloads, OPML, notifications
+- `db/`: the library on the device (Drizzle and SQLite). After changing `db/schema.ts`, run `bun run generate:migration`
+- `sync/`: what syncs, shared by the app and the cloud
+- `cloud/`: the sync server, a Cloudflare Worker with one Durable Object for each account
+- `widgets/`: the Now Playing widget and Live Activity
+- `store/app-store.md`: the App Store listing
 
-## Join the community
+## Sync
 
-Join our community of developers creating universal apps.
+Sync uses [tidesync](https://github.com/vincentvella/tidesync), with Clerk for sign-in. Copy `.env.example` to `.env.local` and fill it in. Without those values, the app is built without sync.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+To run your own server, set your sign-in service and domain in `cloud/wrangler.jsonc`, then:
+
+```bash
+bunx wrangler secret put CLERK_SECRET_KEY -c cloud/wrangler.jsonc
+bunx wrangler secret put LOGIN_SECRET -c cloud/wrangler.jsonc
+bunx wrangler deploy -c cloud/wrangler.jsonc
+```
+
+Older versions of the app stay in use. Before changing `sync/definition.ts`, read "Changing it later" in tidesync's README, and deploy the server before the app.

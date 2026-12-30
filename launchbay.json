@@ -1,0 +1,12 @@
+{
+  "screenshots": {
+    "profile": "screenshots",
+    "appearance": "light",
+    "wait": 8,
+    "routes": ["/your-queue", "/player", "/home", "/podcast/1", "/history"],
+    "ios": {
+      "APP_IPHONE_67": "iPhone 17 Pro Max",
+      "APP_IPAD_PRO_3GEN_129": "iPad Pro 13-inch (M5)"
+    }
+  }
+}

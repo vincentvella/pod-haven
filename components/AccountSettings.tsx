@@ -14,19 +14,19 @@ function describe({ status, waiting }: SyncState) {
     case "connecting":
       return "Connecting";
     case "offline":
-      return waiting ? `Offline. ${unsent} will sync when you're connected` : "Offline. Syncs when you're connected";
+      return waiting ? `Offline. ${unsent} will be sent when you're connected` : "Offline. Updates when you're connected";
     case "outdated":
-      return "Update Podpocket to keep syncing";
+      return "Update Podpocket to keep your devices the same";
     case "signed-out":
-      return "Your sign-in has ended. Sign in again to keep syncing";
+      return "You've been signed out. Sign in again to keep your devices the same";
     case "failed":
-      return "Sync has stopped. Your podcasts are safe on this device. Close Podpocket and open it again to retry";
+      return "Your account couldn't be opened. Your podcasts are safe on this device. Close Podpocket and open it again to retry";
     default:
       return status satisfies never;
   }
 }
 
-export function SyncSettings({ account }: { account: SyncState }) {
+export function AccountSettings({ account }: { account: SyncState }) {
   const [busy, setBusy] = useState(false);
 
   const onSignIn = () => router.push("/sign-in");
@@ -36,7 +36,7 @@ export function SyncSettings({ account }: { account: SyncState }) {
       "Sign out?",
       account.waiting
         ? "Your podcasts stay on this device. Some changes haven't reached your other devices yet, and won't until you sign in again."
-        : "Your podcasts stay on this device, and stop syncing with your others.",
+        : "Your podcasts stay on this device, and no longer update your others.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Sign out", onPress: () => { signOut(); } },
@@ -47,7 +47,7 @@ export function SyncSettings({ account }: { account: SyncState }) {
   const onDelete = () => {
     Alert.alert(
       "Delete your account?",
-      "This erases your account and everything synced to it, and signs out your other devices. The podcasts on each device stay there. It cannot be undone.",
+      "This erases your account and everything saved to it, and signs out your other devices. The podcasts on each device stay there. It cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {

@@ -15,7 +15,8 @@ import { SKIP_INTERVAL_STEPS, SPEED_STEPS, useSettings } from "@/hooks/useSettin
 import { exportOpml, importOpml } from "@/services/opml/opml";
 import { useColors } from "@/services/theme/useColors";
 import { signOut, useAccount } from "@/sync/account";
-import { SyncSettings } from "@/components/SyncSettings";
+import { AccountSettings } from "@/components/AccountSettings";
+import { openPrivacyPolicy, openSupport } from "@/utils/links";
 import { formatLength } from "@/utils/time";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -94,7 +95,7 @@ export default function SettingsScreen() {
       [
         "This deletes your podcasts, bookmarks, listening history and downloads from this device. It cannot be undone.",
         account?.signedIn && "It also signs you out. Your account and other devices keep their copy.",
-        !!account?.waiting && "Some changes haven't synced yet and will be lost.",
+        !!account?.waiting && "Some changes haven't reached your account yet and will be lost.",
       ].filter(Boolean).join(" "),
       [
         { text: "Cancel", style: "cancel" },
@@ -161,13 +162,18 @@ export default function SettingsScreen() {
       </Section>
 
       {account && (
-        <Section title="Sync">
-          <SyncSettings account={account} />
+        <Section title="Account">
+          <AccountSettings account={account} />
         </Section>
       )}
 
       <Section title="This device">
         <Button label="Delete everything" kind="danger" onPress={deleteEverything} />
+      </Section>
+
+      <Section title="About">
+        <Button label="Get help" onPress={openSupport} />
+        <Button label="Privacy policy" onPress={openPrivacyPolicy} />
       </Section>
 
       <Text type="subtitle" className="mt-8 text-center">

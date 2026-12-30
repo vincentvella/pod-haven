@@ -8,6 +8,7 @@ import { IconButton } from "@/components/IconButton";
 import { Text } from "@/components/Text";
 import { useColors } from "@/services/theme/useColors";
 import { clerkKey, signInWith } from "@/sync/account";
+import { openPrivacyPolicy } from "@/utils/links";
 
 const codeOf = (error: unknown) => (isClerkAPIResponseError(error) ? error.errors[0]?.code : undefined);
 
@@ -123,6 +124,7 @@ function Form() {
       />
       <Problem text={problem} />
       <Button label="Email me a code" kind="primary" busy={busy === "next"} onPress={() => attempt("next", sendCode)} />
+      <Button label="How your data is used" onPress={openPrivacyPolicy} />
     </>
   ) : (
     <>

@@ -20,6 +20,7 @@ import { ActionSheetProvider } from "@/context/ActionSheetContext";
 import { sweepDownloads } from "@/services/downloads/downloads";
 import { refreshIfStale } from "@/hooks/useRefresh";
 import { startSync } from "@/sync/library";
+import { SCREENSHOTS, showDemoLibrary } from "@/services/screenshots";
 import { useNowPlayingWidget } from "@/services/audio/useNowPlayingWidget";
 
 import "react-native-reanimated";
@@ -77,7 +78,12 @@ export default function RootLayout() {
   }, [error, loaded, success, initializedTrackPlayer]);
 
   useEffect(() => {
-    if (!success) return;
+    if (!SCREENSHOTS || !success || !initializedTrackPlayer) return;
+    showDemoLibrary().catch((e) => console.error("[screenshots]", e));
+  }, [success, initializedTrackPlayer]);
+
+  useEffect(() => {
+    if (!success || SCREENSHOTS) return;
     sweepDownloads();
     refreshIfStale();
     startSync();
