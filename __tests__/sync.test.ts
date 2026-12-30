@@ -66,7 +66,7 @@ function mockAccount() {
       [seen, pending] = [0, []];
       client.raw.exec("delete from shows; delete from episodes; delete from positions; delete from bookmarks; delete from settings");
     },
-    signIn: async () => ((user = "vera"), catchUp(), true),
+    signInWith: async () => { user = "vera"; catchUp(); },
     go(to: "offline" | "online") {
       online = to === "online";
       if (!online) return;
@@ -155,7 +155,7 @@ async function settle() {
 
 let clock = NOW;
 beforeAll(() => {
-  process.env.EXPO_PUBLIC_SYNC_CLOUD = process.env.EXPO_PUBLIC_SYNC_ISSUER = process.env.EXPO_PUBLIC_SYNC_CLIENT_ID = "x";
+  process.env.EXPO_PUBLIC_SYNC_CLOUD = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY = "x";
   // Every look at the clock is a minute later, so "newer" is never a tie
   jest.spyOn(Date, "now").mockImplementation(() => (clock += 60_000));
 });
@@ -207,9 +207,9 @@ test("two existing libraries become one, without duplicates or losing either que
   tablet.db.expoDb.raw.exec(`insert into bookmarks (episodeId, episodeDbId, position, createdAt) values ('2', ${tablet.id("2")}, 5, 123)`);
   expect(mockLog).toEqual([]);
 
-  await phone.sync.signIn();
+  await phone.sync.signInWith("token");
   await settle();
-  await tablet.sync.signIn();
+  await tablet.sync.signInWith("token");
   await settle();
   expect(phone.shows()).toEqual(["https://a.co/f", "https://b.co"]);
   expect(tablet.shows()).toEqual(["http://A.co/f/", "https://b.co"]);
@@ -342,7 +342,7 @@ test("years of listening move over whole", async () => {
   const phone = await device({ signedIn: false });
   await phone.subscribe("a");
   phone.db.expoDb.raw.exec("update episodes set listened = 1, listenedAt = id");
-  await phone.sync.signIn();
+  await phone.sync.signInWith("token");
   const tablet = await device();
   for (let i = 0; i < 50 && tablet.listened().length < 1500; i++) await settle();
   expect(tablet.all("select episodeId, listenedAt from episodes where listened order by episodeId")).toEqual(

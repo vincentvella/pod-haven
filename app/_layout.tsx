@@ -124,6 +124,7 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen name="player" options={{ presentation: "modal", headerShown: false }} />
+            <Stack.Screen name="sign-in" options={{ presentation: "modal", headerShown: false }} />
             <Stack.Screen name="+not-found" />
           </Stack>
         </ThemeProvider>

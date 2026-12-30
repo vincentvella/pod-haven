@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Alert } from "react-native";
+import { router } from "expo-router";
 import type { SyncState } from "tidesync/expo";
-import { deleteAccount, signIn, signOut } from "@/sync/account";
+import { deleteAccount, signOut } from "@/sync/account";
 import { Button } from "./Button";
 import { Text } from "./Text";
 
@@ -26,18 +27,9 @@ function describe({ status, waiting }: SyncState) {
 }
 
 export function SyncSettings({ account }: { account: SyncState }) {
-  const [busy, setBusy] = useState<"in" | "delete" | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const onSignIn = async () => {
-    setBusy("in");
-    try {
-      await signIn();
-    } catch {
-      Alert.alert("Couldn't sign in", "Check your connection, then try again.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  const onSignIn = () => router.push("/sign-in");
 
   const onSignOut = () => {
     Alert.alert(
@@ -62,13 +54,13 @@ export function SyncSettings({ account }: { account: SyncState }) {
           text: "Delete account",
           style: "destructive",
           onPress: async () => {
-            setBusy("delete");
+            setBusy(true);
             try {
               await deleteAccount();
             } catch {
               Alert.alert("Your account wasn't deleted", "Check your connection, then try again.");
             } finally {
-              setBusy(null);
+              setBusy(false);
             }
           },
         },
@@ -83,7 +75,7 @@ export function SyncSettings({ account }: { account: SyncState }) {
           Sign in to keep your podcasts, queue, bookmarks and place in each episode the same on all your
           devices. What's on this device is added to your account. Podpocket works without it too
         </Text>
-        <Button label="Sign in" kind="primary" busy={busy === "in"} onPress={onSignIn} />
+        <Button label="Sign in" kind="primary" onPress={onSignIn} />
       </>
     );
   }
@@ -91,11 +83,11 @@ export function SyncSettings({ account }: { account: SyncState }) {
     <>
       <Text type="subtitle" accessibilityLiveRegion="polite">{describe(account)}</Text>
       {account.status === "signed-out" && (
-        <Button label="Sign in again" kind="primary" busy={busy === "in"} onPress={onSignIn} />
+        <Button label="Sign in again" kind="primary" onPress={onSignIn} />
       )}
       <Button label="Sign out" onPress={onSignOut} />
       {account.status !== "signed-out" && (
-        <Button label="Delete account" kind="danger" busy={busy === "delete"} onPress={onDelete} />
+        <Button label="Delete account" kind="danger" busy={busy} onPress={onDelete} />
       )}
     </>
   );

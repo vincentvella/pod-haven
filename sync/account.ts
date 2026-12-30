@@ -10,8 +10,7 @@ import migrations from "./migrations.gen";
 import { feedKey } from "./rules";
 
 const cloud = process.env.EXPO_PUBLIC_SYNC_CLOUD;
-const issuer = process.env.EXPO_PUBLIC_SYNC_ISSUER;
-const clientId = process.env.EXPO_PUBLIC_SYNC_CLIENT_ID;
+export const clerkKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
 export type Account = SyncAccount<Change>;
 
@@ -27,10 +26,10 @@ let account: Account | null = null;
 let early: Item[] = [];
 
 async function open(): Promise<Account | null> {
-  if (!cloud || !issuer || !clientId) return null;
+  if (!cloud || !clerkKey) return null;
   try {
     const { openSync } = require("tidesync/expo") as typeof import("tidesync/expo");
-    account = await openSync({ definition, migrations, scheme: "podpocket", config: { cloud, issuer, clientId } });
+    account = await openSync({ definition, migrations, scheme: "podpocket", config: { cloud } });
     record(...early);
   } catch (e) {
     // The library works without it, so never keep the app from opening
@@ -42,7 +41,7 @@ async function open(): Promise<Account | null> {
 
 /** Null in a build without a cloud, where the app says nothing about sync. */
 export const opened = open();
-let opening = !!(cloud && issuer && clientId);
+let opening = !!(cloud && clerkKey);
 opened.then(() => (opening = false));
 
 /** Tells the person's other devices about something they did. Does nothing when they aren't signed in. */
@@ -89,11 +88,12 @@ export function syncedShow(feedUrl: string) {
   });
 }
 
-/** False when they closed the browser. */
-export async function signIn(): Promise<boolean> {
-  const done = !!(await (await opened)?.signIn());
-  if (done) Storage.removeItemSync(DEVICE);
-  return done;
+/** Takes the token from Clerk's sign-in, once. Throws if it didn't work. */
+export async function signInWith(token: string) {
+  const account = await opened;
+  if (!account) throw new Error("Sync couldn't be opened");
+  await account.signInWith(token);
+  Storage.removeItemSync(DEVICE);
 }
 
 /** The library stays on this device. */

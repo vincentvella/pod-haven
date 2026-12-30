@@ -7,8 +7,9 @@ export class Account extends syncObject(definition, migrations) {}
 type Env = {
   ACCOUNTS: DurableObjectNamespace<Account>;
   ISSUER: string;
-  /** A Worker secret. */
+  /** Worker secrets. */
   CLERK_SECRET_KEY: string;
+  LOGIN_SECRET: string;
   /** Only for local runs with a stand-in for Clerk. */
   CLERK_API?: string;
 };
@@ -18,6 +19,7 @@ export default {
     syncRequest(req, {
       issuer: env.ISSUER,
       accounts: env.ACCOUNTS,
+      loginSecret: env.LOGIN_SECRET,
       deleteUser: (user) => deleteClerkUser(user, env.CLERK_SECRET_KEY, env.CLERK_API),
     }),
 } satisfies ExportedHandler<Env>;
