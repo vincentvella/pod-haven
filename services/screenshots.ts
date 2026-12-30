@@ -76,7 +76,7 @@ const EPISODES: Made[] = [
   { show: 0, title: "Breakfast at a request stop", about: "Wave, or it won't stop. Ines meets the people who still use the smallest station on the line.", minutes: 44, ago: 7 * DAY, state: "listened" },
   { show: 0, title: "A timetable from 1926", about: "Most of these trains are gone. Two of them still leave at the same minute.", minutes: 51, ago: 14 * DAY, state: "listened" },
   { show: 0, title: "Snow on the points", about: "The crew who keep a mountain railway open, and the shovel they won't replace.", minutes: 38, ago: 21 * DAY, state: "dismissed" },
-  { show: 0, title: "The slowest express in Europe", about: "It averages 29 kilometres an hour, and nobody on board wants it to hurry.", minutes: 49, ago: 28 * DAY, state: "dismissed" },
+  { show: 0, title: "The slowest express in Europe", about: "It averages 29 kilometers an hour, and nobody on board wants it to hurry.", minutes: 49, ago: 28 * DAY, state: "dismissed" },
   { show: 7, title: "Rain delay reubens", about: "Three hours, no baseball, and a very good sandwich.", minutes: 57, ago: 3 * DAY, state: "listened" },
   { show: 2, title: "Counting limpets by torchlight", about: "The lowest tide of the year came at 4 a.m.", minutes: 31, ago: 8 * DAY, state: "listened" },
   { show: 8, title: "The kiln that wouldn't cool", about: "A brickworks closes, and the fire takes its time.", minutes: 46, ago: 9 * DAY, state: "listened" },

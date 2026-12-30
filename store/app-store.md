@@ -77,4 +77,4 @@ Episodes come from each podcast's public RSS feed, which its publisher provides 
 
 ## Screenshots
 
-`launchbay screenshots --platform ios` captures the 6.9-inch iPhone and 13-inch iPad sets. The shows and covers in them are made up (`services/screenshots.ts`). App Store Connect lists the iPhone 17 Pro size (1206 x 2622) as required, which Launchbay can't upload yet: add those by hand if it asks.
+`scripts/screenshots.sh` takes them from a build of the `screenshots` profile, with made-up shows and covers (`services/screenshots.ts`). App Store Connect requires the iPhone 17 Pro size (1206 x 2622) and the 13-inch iPad size (2064 x 2752). The 6.9-inch iPhone size (1320 x 2868) is optional.
