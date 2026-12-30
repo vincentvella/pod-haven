@@ -179,6 +179,10 @@ export default function SettingsScreen() {
       <Text type="subtitle" className="mt-8 text-center">
         Podpocket {Constants.expoConfig?.version}
       </Text>
+      <Text type="subtitle" className="mt-2 text-center">
+        Search and popular shows come from Apple Podcasts. Apple and Apple Podcasts are trademarks of
+        Apple Inc., registered in the U.S. and other countries.
+      </Text>
     </ScrollView>
     </View>
   );

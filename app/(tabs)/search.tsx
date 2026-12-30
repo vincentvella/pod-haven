@@ -5,6 +5,7 @@ import { FlashList } from "@shopify/flash-list";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addPodcast } from "@/api/podcasts";
+import { ApplePodcastsBadge } from "@/components/ApplePodcastsBadge";
 import { Artwork } from "@/components/Artwork";
 import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
@@ -49,24 +50,30 @@ function PodcastRow({ podcast, savedId, adding, onAdd }: PodcastRowProps) {
   const colors = useColors();
   const name = podcast.collectionName;
   return (
-    <View className="flex-row items-center gap-3 py-2">
-      <Pressable
-        disabled={savedId === undefined}
-        onPress={() => router.navigate(`/podcast/${savedId}`)}
-        accessibilityRole={savedId === undefined ? "text" : "button"}
-        accessibilityLabel={[name, podcast.artistName].filter(Boolean).join(", ")}
-        className="flex-1 flex-row items-center gap-3"
-      >
-        <Artwork
-          uri={podcast.artworkUrl600 ?? podcast.artworkUrl60}
-          size={72}
-          recyclingKey={podcast.feedUrl ?? undefined}
-        />
-        <View className="flex-1">
-          <Text type="title" numberOfLines={2}>{name}</Text>
-          <Text type="subtitle" numberOfLines={1}>{podcast.artistName}</Text>
+    <View className="flex-row items-center gap-3 py-3">
+      <View className="flex-1 gap-2">
+        <Pressable
+          disabled={savedId === undefined}
+          onPress={() => router.navigate(`/podcast/${savedId}`)}
+          accessibilityRole={savedId === undefined ? "text" : "button"}
+          accessibilityLabel={[name, podcast.artistName].filter(Boolean).join(", ")}
+          className="flex-row items-center gap-3"
+        >
+          <Artwork
+            uri={podcast.artworkUrl600 ?? podcast.artworkUrl60}
+            size={72}
+            recyclingKey={podcast.feedUrl ?? undefined}
+          />
+          <View className="flex-1">
+            <Text type="title" numberOfLines={2}>{name}</Text>
+            <Text type="subtitle" numberOfLines={1}>{podcast.artistName}</Text>
+          </View>
+        </Pressable>
+        {/* In line with the name, past the artwork */}
+        <View className="flex-row pl-[84px]">
+          <ApplePodcastsBadge url={podcast.trackViewUrl ?? podcast.collectionViewUrl} show={name} />
         </View>
-      </Pressable>
+      </View>
       {adding ? (
         <View className="w-11 h-11 items-center justify-center" accessible accessibilityLabel={`Adding ${name}`}>
           <ActivityIndicator color={colors.faint} />

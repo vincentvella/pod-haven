@@ -7,6 +7,7 @@ import { useLiveQuery } from "@/db/hooks/useLiveQuery";
 import { useActiveTrack, useIsPlaying } from "react-native-track-player";
 import { setPodcastFolder } from "@/api/folders";
 import { dismissEpisodesOlderThan, setPlaceInShow } from "@/api/podcasts";
+import { ApplePodcastsBadge } from "@/components/ApplePodcastsBadge";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -186,6 +187,7 @@ export default function PodcastScreen() {
               <Text type="heading" className="text-center text-2xl">{podcast.collectionName}</Text>
               {!!podcast.artistName && <Text className="text-center">{podcast.artistName}</Text>}
             </View>
+            <ApplePodcastsBadge url={podcast.trackViewUrl ?? podcast.collectionViewUrl} show={podcast.collectionName} height={36} />
             <View className="flex-row flex-wrap justify-center gap-2">
               {!!podcast.feedUrl && (
                 <Chip
