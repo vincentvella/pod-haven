@@ -20,11 +20,11 @@ const SIZES: Record<string, [width: number, height: number]> = {
 
 type Panel = { shot: number; title: string; text: string; both?: boolean; tablet?: boolean };
 const PANELS: Panel[] = [
-  { shot: 1, title: "Your podcasts, in your pocket", text: "Follow a show and its newest episode is waiting in your queue.", tablet: true },
+  { shot: 1, title: "Your podcasts, in your pocket", text: "Follow a show and its episodes go into your queue, newest first.", tablet: true },
   { shot: 2, title: "Pick up where you stopped", text: "Your place is kept in every episode, and each show keeps its own speed.", tablet: true },
   { shot: 3, title: "Keep the good parts", text: "Bookmark a moment, give it a name and jump straight back to it." },
   { shot: 4, title: "A place for every show", text: "Folders for the commute, the kitchen and the last hour of the day.", tablet: true },
-  { shot: 5, title: "Catch up in your own time", text: "Older episodes wait on the show's page. Download a few for the flight." },
+  { shot: 5, title: "Already a listener?", text: "Show Podpocket the last episode you heard, and it skips the rest." },
   { shot: 2, title: "Start here, finish there", text: "Add an account to keep your iPhone and iPad in the same place. It's optional.", both: true },
 ];
 
