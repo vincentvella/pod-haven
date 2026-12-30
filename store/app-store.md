@@ -7,7 +7,7 @@ Everything App Store Connect asks for before version 1.0 can go to review. Limit
 - Name (9/30): Podpocket
 - Subtitle (29/30): Podcasts, kept on your device
 - Category: primary Entertainment, secondary News
-- Content rights: shows third-party content. Episodes, artwork and notes come from the public feed of each podcast a person follows, straight from its own host. Search uses Apple's podcast directory.
+- Content rights: shows third-party content. Episodes, artwork and notes come from the public feed of each podcast a person follows, straight from its own host. Search and popular shows use Apple's public podcast directory, with the Listen on Apple Podcasts badge linking each one to its show there. Answered "Yes, and I have the necessary rights".
 - License agreement: Apple's standard EULA
 
 ## Promotional text (115/170)
@@ -73,7 +73,7 @@ To try an account, open Settings > Account > Sign in and enter any email address
 
 Podpocket plays audio in the background. To try it, play any episode and lock the device.
 
-Episodes come from each podcast's public RSS feed, which its publisher provides for podcast apps, and are streamed or downloaded from the publisher's own host. Search uses Apple's podcast directory. The shows in the screenshots are made up.
+Episodes come from each podcast's public RSS feed, which its publisher provides for podcast apps, and are streamed or downloaded from the publisher's own host. Search and popular shows use Apple's public podcast directory, and each result has the Listen on Apple Podcasts badge, linked to that show. The shows in the screenshots are made up.
 
 ## Screenshots
 
