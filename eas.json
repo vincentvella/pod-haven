@@ -23,7 +23,9 @@
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "APP_VARIANT": "production"
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_SYNC_CLOUD": "wss://sync.podpocket.vellapps.com",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsucG9kcG9ja2V0LnZlbGxhcHBzLmNvbSQ="
       }
     },
     "screenshots": {
@@ -33,7 +35,9 @@
         "APP_VARIANT": "production",
         "EXPO_PUBLIC_STORE_SCREENSHOTS": "1"
       },
-      "ios": { "simulator": true }
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
