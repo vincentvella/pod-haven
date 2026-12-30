@@ -10,6 +10,7 @@ import { useColors } from "@/services/theme/useColors";
 import { clerkKey, signInWith } from "@/sync/account";
 import { openPrivacyPolicy } from "@/utils/links";
 
+const UNREACHABLE = "Couldn't reach the sign-in service. Check your connection, then try again";
 const codeOf = (error: unknown) => (isClerkAPIResponseError(error) ? error.errors[0]?.code : undefined);
 
 function explain(error: unknown): string {
@@ -28,7 +29,7 @@ function explain(error: unknown): string {
     case "user_locked":
       return "Too many tries. Wait a while, then try again";
     case undefined:
-      return "Couldn't reach the sign-in service. Check your connection, then try again";
+      return UNREACHABLE;
     default:
       console.warn("[sign-in]", codeOf(error));
       return "Something went wrong. Try again";
@@ -53,20 +54,24 @@ function Field({ label, ...input }: { label: string } & TextInputProps) {
   );
 }
 
-function Form() {
+type Start = { round: number; email: string; problem: string };
+
+function Form({ start, restart }: { start: Start; restart: (email: string) => void }) {
   const clerk = useClerk();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(start.email);
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState<"next" | "resend" | null>(null);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState(start.problem);
 
   const attempt = async (what: "next" | "resend", work: () => Promise<void>) => {
     if (busy) return;
     setBusy(what);
     setProblem("");
+    for (let i = 0; i < 40 && !clerk.loaded; i++) await new Promise((r) => setTimeout(r, 250));
+    if (!clerk.loaded) return restart(email); // Clerk starts only once, and until it has, every call waits for good
     try {
       await work();
     } catch (e) {
@@ -156,6 +161,7 @@ function Problem({ text }: { text: string }) {
 
 export default function SignIn() {
   const insets = useSafeAreaInsets();
+  const [start, setStart] = useState<Start>({ round: 0, email: "", problem: "" });
   if (!clerkKey) return null;
   return (
     <ScrollView
@@ -169,8 +175,8 @@ export default function SignIn() {
         <IconButton icon="close" label="Close" onPress={() => router.back()} />
       </View>
       {/* Kept in memory only: Clerk confirms who this is once, then the device has its own login */}
-      <ClerkProvider publishableKey={clerkKey}>
-        <Form />
+      <ClerkProvider key={start.round} publishableKey={clerkKey}>
+        <Form start={start} restart={(email) => setStart({ round: start.round + 1, email, problem: UNREACHABLE })} />
       </ClerkProvider>
     </ScrollView>
   );
