@@ -58,7 +58,7 @@ export function SyncSettings({ account }: { account: SyncState }) {
             try {
               await deleteAccount();
             } catch {
-              Alert.alert("Your account wasn't deleted", "Check your connection, then try again.");
+              Alert.alert("Your account wasn't deleted", "Nothing has changed. Check your connection and try again. If you're online, the problem is on our side, so try again later.");
             } finally {
               setBusy(false);
             }
