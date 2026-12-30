@@ -26,3 +26,6 @@ expo-env.d.ts
 
 # Local docs
 ROADMAP.md
+
+# Made by scripts/frame-screenshots.ts
+/store/screenshots

@@ -49,8 +49,8 @@ function page(device: string, panel: Panel, progress: number) {
     * { box-sizing: border-box; margin: 0 }
     body { width: ${w}px; height: ${h}px; overflow: hidden; position: relative; background: #d3e0ca; font-family: system-ui, "Helvetica Neue"; color: ${light.ink} }
     header { position: absolute; top: ${h * 0.045}px; left: ${u * 8}px; right: ${u * 8}px; text-align: center }
-    h1 { font-size: ${u * (tablet ? 6.6 : 9.2)}px; line-height: 1.06; letter-spacing: -0.015em; font-weight: 700; max-width: ${tablet ? 100 : 86}%; margin: 0 auto; text-wrap: balance }
-    p { margin: ${u * 2.4}px auto 0; font-size: ${u * (tablet ? 2.9 : 4.1)}px; line-height: 1.35; color: #37432f; text-wrap: balance }
+    h1 { font-size: ${u * (tablet ? 5.8 : 9.2)}px; line-height: 1.06; letter-spacing: -0.015em; font-weight: 700; max-width: ${tablet ? 100 : 86}%; margin: 0 auto; text-wrap: balance }
+    p { margin: ${u * 2.4}px auto 0; font-size: ${u * (tablet ? 2.6 : 4.1)}px; line-height: 1.35; color: #37432f; text-wrap: balance }
     img { position: absolute; border: ${u * (tablet ? 1.1 : 1.6)}px solid #171a16; background: #171a16; box-shadow: 0 ${u}px ${u * 5}px #1a1e1940 }
     .screen { width: ${tablet ? 78 : 77}%; left: ${tablet ? 11 : 11.5}%; top: ${h * (tablet ? 0.2 : 0.235)}px; border-radius: ${u * (tablet ? 3 : 11)}px }
     .ipad { width: 104%; left: 24%; top: ${h * 0.245}px; border-radius: ${u * 4}px }
