@@ -3,6 +3,7 @@ import { File, Paths } from "expo-file-system";
 import { createDownloadResumable } from "expo-file-system/legacy";
 import { db } from "@/db/db";
 import { episodes } from "@/db/schema";
+import { analytics } from "@/services/analytics/analytics";
 import { getFileExtension } from "@/services/fs/getFileExtension";
 
 export type DownloadState =
@@ -86,10 +87,12 @@ export async function startDownload(id: number, url: string) {
     if (file.exists) file.delete();
     partial.move(file);
     setState(id, DONE);
+    analytics?.capture("episode downloaded", { result: "ok" });
   } catch (e) {
     console.warn(`[download] ${url}: ${e}`);
     if (partial.exists) partial.delete();
     setState(id, FAILED);
+    analytics?.capture("episode downloaded", { result: "failed" });
   } finally {
     clearInterval(watchdog);
   }

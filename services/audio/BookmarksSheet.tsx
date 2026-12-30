@@ -10,6 +10,7 @@ import {
 } from "@gorhom/bottom-sheet";
 import { Sheet, type SheetRef } from "@/components/Sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { analytics } from "@/services/analytics/analytics";
 import { useBookmarks, addBookmark, deleteBookmark } from "@/db/hooks/bookmarks";
 import TrackPlayer from "react-native-track-player";
 
@@ -29,6 +30,7 @@ function BookmarksList({ episodeId }: { episodeId: number }) {
       `At ${formatTime(Math.floor(position))}`,
       async (label) => {
         await addBookmark(episodeId, Math.floor(position), label || undefined);
+        analytics?.capture("bookmark added", {});
       },
       "plain-text",
       "",

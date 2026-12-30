@@ -4,6 +4,7 @@ import {
   DefaultTheme,
   ThemeProvider,
   Stack,
+  useSegments,
 } from "expo-router";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
@@ -21,6 +22,7 @@ import { sweepDownloads } from "@/services/downloads/downloads";
 import { refreshIfStale } from "@/hooks/useRefresh";
 import { startSync } from "@/sync/library";
 import { SCREENSHOTS, showDemoLibrary } from "@/services/screenshots";
+import { analytics } from "@/services/analytics/analytics";
 import { useNowPlayingWidget } from "@/services/audio/useNowPlayingWidget";
 
 import "react-native-reanimated";
@@ -45,6 +47,28 @@ LogBox.ignoreLogs([
 
 function DrizzleStudio() {
   useDrizzleStudio(expoDb);
+  return null;
+}
+
+/** Counts app opens and screens. Segments name the route ("podcast/[id]"), never which podcast. */
+function CountUsage() {
+  const screen = useSegments().filter((s) => !s.startsWith("(")).join("/");
+  useEffect(() => {
+    // iOS can start the app in the background, where nobody has opened it yet
+    let away = AppState.currentState === "background";
+    if (!away) analytics?.capture("Application Opened", {});
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") away = true;
+      else if (state === "active" && away) {
+        away = false;
+        analytics?.capture("Application Opened", {});
+      }
+    });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (screen) analytics?.capture("$screen", { $screen_name: screen }); // empty while redirecting to the first tab
+  }, [screen]);
   return null;
 }
 
@@ -117,6 +141,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
       <ActionSheetProvider>
         {__DEV__ && <DrizzleStudio />}
+        <CountUsage />
         <ThemeProvider value={theme}>
           <Stack>
             <Stack.Screen name="(tabs)" options={{ title: "Podpocket", headerShown: false }} />

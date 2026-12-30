@@ -3,6 +3,7 @@ import TrackPlayer, { Event, Track } from "react-native-track-player";
 import { getResumePosition, markEpisodeAsListened, saveEpisodeProgress, sharePosition } from "./progressHandlers";
 import { sleepsAtEnd } from "./sleepTimer";
 import { isFinished } from "./isFinished";
+import { analytics } from "@/services/analytics/analytics";
 import { removeDownload } from "@/services/downloads/downloads";
 import { getSettings } from "@/hooks/useSettings";
 import { getPodcastSpeed } from "@/hooks/usePodcastSpeeds";
@@ -27,6 +28,7 @@ async function finish(track: Track) {
   if (finishedId === track.id) return;
   finishedId = track.id;
   await markEpisodeAsListened(Number(track.id));
+  analytics?.capture("episode finished", {});
   if (track.sourceUrl) removeDownload(Number(track.id), track.sourceUrl);
 }
 

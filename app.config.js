@@ -14,11 +14,11 @@ const getVariantInfo = () => {
 const [appName, bundleId] = getVariantInfo();
 
 // What the app sends off the device. Keep it the same as the App Privacy answers in store/app-store.md.
-const collected = (type, linked) => ({
+const collected = (type, linked, ...more) => ({
   NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
   NSPrivacyCollectedDataTypeLinked: linked,
   NSPrivacyCollectedDataTypeTracking: false,
-  NSPrivacyCollectedDataTypePurposes: ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
+  NSPrivacyCollectedDataTypePurposes: ["AppFunctionality", ...more].map((p) => `NSPrivacyCollectedDataTypePurpose${p}`),
 });
 
 export default {
@@ -47,10 +47,11 @@ export default {
         NSPrivacyCollectedDataTypes: [
           collected("EmailAddress", true),
           collected("UserID", true),
-          collected("ProductInteraction", true),
+          collected("ProductInteraction", true, "Analytics"),
           collected("OtherUserContent", true),
-          // expo-updates sends a random installation id, and the error when an update doesn't start
-          collected("DeviceID", false),
+          // expo-updates sends a random installation id, and the error when an update doesn't start;
+          // services/analytics sends a random id of its own
+          collected("DeviceID", false, "Analytics"),
           collected("CrashData", false),
         ],
       },

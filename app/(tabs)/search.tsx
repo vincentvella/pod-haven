@@ -5,6 +5,7 @@ import { FlashList } from "@shopify/flash-list";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { addPodcast } from "@/api/podcasts";
+import { analytics } from "@/services/analytics/analytics";
 import { ApplePodcastsBadge } from "@/components/ApplePodcastsBadge";
 import { Artwork } from "@/components/Artwork";
 import { Chip } from "@/components/Chip";
@@ -144,6 +145,7 @@ export default function SearchScreen() {
       try {
         const inserted = addPodcast(podcast);
         if (!inserted) return;
+        analytics?.capture("podcast added", {});
         const failed = await refresh([inserted]);
         if (failed.length) {
           Alert.alert(
