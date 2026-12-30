@@ -6,6 +6,7 @@ See `README.md` for how to run it and where things are.
 - **Needs a development build**, not Expo Go. `ios/` is generated and ignored, so change native settings in `app.config.js`.
 - **`EXPO_PUBLIC_STORE_SCREENSHOTS=1`** (the `screenshots` profile) erases the library at launch and fills it with made-up shows. Use it only for store screenshots, never ship it, and don't take visual baselines from it.
 - **Accounts are missing** from any build without the two `EXPO_PUBLIC_*` values in `.env.example`. Production's are in `eas.json` and aren't secret, because every copy of the app contains them. Development builds read `.env.local`.
+- **Launchbay's simulator builds never show the Account section.** They're unsigned, so iOS refuses them the keychain (`A required entitlement isn't present`) and `openSync` fails. Re-signing the finished app doesn't help. Test accounts in a development build, or in one that Xcode signs while building.
 - **`LOGIN_SECRET`** signs every device's login. Changing it signs everyone out.
 - **Database queries on screen** use `db/hooks/useLiveQuery.ts`, not Drizzle's own hook, which freezes the app when thousands of rows change.
 - **App Privacy:** keep `privacyManifests` in `app.config.js`, `store/app-store.md` and the policy at vellapps.com/privacy/apps/podpocket saying the same thing.
