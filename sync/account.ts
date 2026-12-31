@@ -101,8 +101,14 @@ export async function signInWith(token: string) {
 
 /** The library stays on this device. */
 export async function signOut() {
-  await (await opened)?.signOut();
-  Storage.removeItemSync(MERGED);
+  const leaving = (await opened)?.signOut();
+  Storage.removeItemSync(MERGED); // now, because telling the cloud can take a while
+  await leaving;
+}
+
+/** Throws if the cloud couldn't be reached. */
+export async function signOutOthers() {
+  await (await opened)?.signOutOthers();
 }
 
 /** Erases the account everywhere else; the library stays on this device. Throws if it couldn't. */

@@ -347,6 +347,20 @@ test("signing out keeps the library, and unsubscribing afterwards stays on this 
   expect(phone.shows()).toEqual(["a", "b"]);
 });
 
+test("signing out doesn't wait for the cloud to forget whose library this is", async () => {
+  const phone = await device();
+  await settle();
+  expect(phone.sync.mergedUser()).toBe("vera");
+  let answer = () => {};
+  phone.account.signOut = () => new Promise<void>((r) => (answer = r));
+  const leaving = phone.sync.signOut();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(phone.sync.mergedUser()).toBeNull();
+  answer();
+  await leaving;
+});
+
 test("settings follow, but a new device's defaults don't replace yours", async () => {
   const phone = await device();
   await phone.settings.saveSettings({ ...phone.settings.DEFAULTS, skipInterval: 30 });

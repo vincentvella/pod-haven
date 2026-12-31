@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { router } from "expo-router";
 import type { SyncState } from "tidesync/expo";
-import { deleteAccount, signOut } from "@/sync/account";
+import { deleteAccount, signOut, signOutOthers } from "@/sync/account";
 import { Button } from "./Button";
 import { Text } from "./Text";
 
@@ -27,7 +27,7 @@ function describe({ status, waiting }: SyncState) {
 }
 
 export function AccountSettings({ account }: { account: SyncState }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"others" | "delete" | null>(null);
 
   const onSignIn = () => router.push("/sign-in");
 
@@ -44,6 +44,30 @@ export function AccountSettings({ account }: { account: SyncState }) {
     );
   };
 
+  const onSignOutOthers = () => {
+    Alert.alert(
+      "Sign out other devices?",
+      "This signs out every other device that uses your account. The podcasts on each one stay there.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign out others",
+          onPress: async () => {
+            setBusy("others");
+            try {
+              await signOutOthers();
+              Alert.alert("Your other devices are signed out");
+            } catch {
+              Alert.alert("Your other devices may still be signed in", "Check your connection and try again.");
+            } finally {
+              setBusy(null);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const onDelete = () => {
     Alert.alert(
       "Delete your account?",
@@ -54,13 +78,13 @@ export function AccountSettings({ account }: { account: SyncState }) {
           text: "Delete account",
           style: "destructive",
           onPress: async () => {
-            setBusy(true);
+            setBusy("delete");
             try {
               await deleteAccount();
             } catch {
               Alert.alert("Your account wasn't deleted", "Nothing has changed. Check your connection and try again. If you're online, the problem is on our side, so try again later.");
             } finally {
-              setBusy(false);
+              setBusy(null);
             }
           },
         },
@@ -89,7 +113,10 @@ export function AccountSettings({ account }: { account: SyncState }) {
       )}
       <Button label="Sign out" onPress={onSignOut} />
       {account.status !== "signed-out" && (
-        <Button label="Delete account" kind="danger" busy={busy} onPress={onDelete} />
+        <>
+          <Button label="Sign out other devices" busy={busy === "others"} onPress={onSignOutOthers} />
+          <Button label="Delete account" kind="danger" busy={busy === "delete"} onPress={onDelete} />
+        </>
       )}
     </>
   );
