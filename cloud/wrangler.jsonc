@@ -4,9 +4,6 @@
   "compatibility_date": "2026-12-01",
   "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Account" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Account"] }],
-  "routes": [
-    { "pattern": "sync.podpocket.app", "custom_domain": true },
-    { "pattern": "sync.podpocket.vellapps.com", "custom_domain": true } // builds before 2027 have this one inside
-  ],
+  "routes": [{ "pattern": "sync.podpocket.app", "custom_domain": true }],
   "vars": { "ISSUER": "https://clerk.podpocket.app" }
 }
